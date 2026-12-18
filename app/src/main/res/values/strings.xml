@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ソN4TA!</string>
+    <string name="widget_name">ソN4TA! player</string>
+    <string name="widget_desc">Play random, pause, skip. Pulses with the music.</string>
+    <string name="channel_playback">Playback</string>
+    <string name="favorite">Favorite</string>
+    <string name="unfavorite">Remove favorite</string>
+    <string name="shuffle_mode">Shuffle mode</string>
+</resources>

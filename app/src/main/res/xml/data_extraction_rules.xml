@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own cloud backup (Google account) keeps playlists, favorites, hidden songs,
+     play counts, builds and settings. Song files go through the in-app Backup feature. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="userdata.json" />
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="playback.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="userdata.json" />
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="playback.json" />
+    </device-transfer>
+</data-extraction-rules>
