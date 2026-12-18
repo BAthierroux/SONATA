@@ -74,6 +74,7 @@ class SonataApp : Application() {
         engineReady = true
 
         library.onScanned = { backup.onLibraryScanned(it) }
+        backup.start()
         appScope.launch {
             library.awaitLoaded()
             engine.restore()

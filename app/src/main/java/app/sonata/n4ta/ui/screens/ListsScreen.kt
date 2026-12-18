@@ -47,6 +47,7 @@ import app.sonata.n4ta.ui.kit.Thumb
 import app.sonata.n4ta.ui.kit.Type
 import app.sonata.n4ta.ui.kit.accentBg
 import app.sonata.n4ta.ui.kit.fmtTotal
+import app.sonata.n4ta.ui.kit.plural
 import app.sonata.n4ta.ui.kit.gridPaper
 import app.sonata.n4ta.ui.kit.pad3
 import app.sonata.n4ta.ui.kit.press
@@ -132,7 +133,7 @@ fun ListsScreen() {
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Label("LIST ${pad3(i + 1)}")
                     SText(p.name.uppercase(), Type.h2, color = pal.ink, maxLines = 2)
-                    Label("${songs.size} TRACKS · ${fmtTotal(songs.sumOf { it.durationMs })}")
+                    Label("${plural(songs.size, "TRACK")} · ${fmtTotal(songs.sumOf { it.durationMs })}")
                 }
                 IconBox(G.PLAY, size = 44.dp, filled = true) { app.engine.play(songs.map { it.key }, 0, null, p.name.uppercase()) }
             }

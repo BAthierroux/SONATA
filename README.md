@@ -45,12 +45,15 @@ animate those system controls live.
 SYS → Backup → choose a folder (SD card, USB drive, or a folder your cloud app syncs). ソN4TA!
 mirrors every song there, plus a `sonata-backup.json` with favourites, play counts, hidden
 songs, playlists, builds and settings, plus a copy of the app's own installer
-(`SONATA-install-v….apk`). New songs are copied automatically.
+(`SONATA-install-v….apk`). New songs are copied automatically, and the data file follows
+every favourite, play count and playlist change within about a minute.
 
 Or SYS → **Export everything as one .zip**.
 
 On a new phone: open the `SONATA-install` APK from the backup, then SYS → Restore → from
 folder / from .zip. Songs go back into `Music/SONATA` and all your data is matched back to them.
+Picking an old backup folder with "choose folder" is safe too: it is merged in first, never
+overwritten.
 
 Favourites, playlists and settings are also included in Android's own device backup.
 

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 class Library(
@@ -78,7 +79,8 @@ class Library(
         songs.value = list
         loaded.value = true
         onScanned?.invoke(list)
-        return view.first { it.all === list }
+        // equality, not identity: an unchanged scan is an equal list, and StateFlow skips it
+        return withTimeoutOrNull(20_000) { view.first { it.loaded && it.all == list } } ?: view.value
     }
 
     suspend fun awaitLoaded(): LibraryView {

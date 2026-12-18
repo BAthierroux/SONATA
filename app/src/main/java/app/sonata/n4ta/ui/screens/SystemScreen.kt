@@ -119,7 +119,7 @@ fun SystemScreen() {
                         if (bk.running) {
                             Spacer(Modifier.height(8.dp))
                             Progress(bk.progress)
-                            Label("${bk.task} · ${bk.done}/${bk.total}", Modifier.padding(top = 4.dp))
+                            Label(if (bk.total > 0) "${bk.task} · ${bk.done}/${bk.total}" else bk.task, Modifier.padding(top = 4.dp))
                         }
                     }
                 }

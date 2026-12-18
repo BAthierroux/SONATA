@@ -63,6 +63,7 @@ import app.sonata.n4ta.ui.kit.Thumb
 import app.sonata.n4ta.ui.kit.Type
 import app.sonata.n4ta.ui.kit.accentBg
 import app.sonata.n4ta.ui.kit.fmtTotal
+import app.sonata.n4ta.ui.kit.plural
 import app.sonata.n4ta.ui.kit.pad3
 import app.sonata.n4ta.ui.kit.press
 
@@ -150,7 +151,7 @@ fun LibraryScreen() {
                         SText(pad3(i + 1), Type.label, color = pal.grey, modifier = Modifier.width(34.dp))
                         Column(Modifier.weight(1f)) {
                             SText(a.name.uppercase(), Type.h3, color = pal.ink, maxLines = 1)
-                            Label("${a.songs.size} TRACKS · ${a.albums} ALBUMS · ${fmtTotal(a.totalMs)}")
+                            Label("${plural(a.songs.size, "TRACK")} · ${plural(a.albums, "ALBUM")} · ${fmtTotal(a.totalMs)}")
                         }
                         IconBox(G.PLAY, size = 38.dp, iconSize = 18.dp, tint = null) { app.engine.play(a.songs.map { it.key }, 0, null, a.name.uppercase()) }
                     }

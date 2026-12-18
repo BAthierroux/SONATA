@@ -24,7 +24,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.InputStream
@@ -84,8 +88,59 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
         } catch (e: Exception) {
             Log.w(TAG, "could not persist permission", e)
         }
-        app.settingsStore.update { it.copy(backupTree = tree.toString()) }
-        mirror()
+        scope.launch(Dispatchers.IO) {
+            // A folder that already holds a backup (a new phone, a reinstall): merge it in first,
+            // and attach the folder only after that. Mirroring straight away would overwrite its
+            // favourites, counts and playlists with this phone's.
+            val holdsBackup = try {
+                existingDoc(tree, DocumentsContract.getTreeDocumentId(tree), MANIFEST) != null
+            } catch (_: Exception) {
+                false
+            }
+            job?.join()
+            if (holdsBackup) {
+                restoreFromFolder(tree)
+            } else {
+                lastManifest = null
+                app.settingsStore.update { it.copy(backupTree = tree.toString()) }
+                mirror()
+            }
+        }
+    }
+
+    /**
+     * Keeps sonata-backup.json in step with favourites, play counts, playlists, builds and
+     * settings, so a broken phone loses at most about a minute of them. New songs are copied by
+     * [onLibraryScanned].
+     */
+    fun start() {
+        scope.launch {
+            combine(app.userStore.flow, app.settingsStore.flow) { u, s -> u to s }
+                .drop(1)
+                .conflate()
+                .collect {
+                    delay(5_000)
+                    job?.join() // a mirror or restore first; this change still gets written after it
+                    syncManifest()
+                    delay(55_000)
+                }
+        }
+    }
+
+    private fun syncManifest() {
+        val s = app.settings.value
+        val treeStr = s.backupTree ?: return
+        if (!s.autoMirror || job?.isActive == true || !folderUsable()) return
+        job = scope.launch(Dispatchers.IO) {
+            try {
+                val tree = Uri.parse(treeStr)
+                if (writeManifest(tree, DocumentsContract.getTreeDocumentId(tree), manifest(app.userStore.value.backupNames))) {
+                    app.settingsStore.update { it.copy(lastBackupAt = System.currentTimeMillis()) }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "manifest sync failed", e)
+            }
+        }
     }
 
     fun folderUsable(): Boolean {
@@ -145,6 +200,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                     if (!quiet || todo.isNotEmpty()) _state.value = State(true, "MIRRORING", done, todo.size)
                 }
                 app.userStore.update { it.copy(backupNames = names) }
+                lastManifest = null // an explicit sync always rewrites it
                 writeManifest(tree, rootId, manifest(names))
                 copyInstaller(tree, rootId)
                 app.settingsStore.update { it.copy(lastBackupAt = System.currentTimeMillis()) }
@@ -160,7 +216,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
         val all = app.library.view.value.all
         return BackupManifest(
             user = app.userStore.value.copy(backupNames = names),
-            settings = app.settings.value.copy(backupTree = null),
+            settings = app.settings.value.copy(backupTree = null, lastBackupAt = 0),
             songs = all.mapNotNull { s ->
                 val f = names[s.key] ?: return@mapNotNull null
                 BackupSong(s.key, f, s.title, s.artist, s.album, s.sizeBytes, s.durationMs)
@@ -168,11 +224,19 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
         )
     }
 
-    private fun writeManifest(tree: Uri, rootId: String, m: BackupManifest) {
+    @Volatile
+    private var lastManifest: String? = null
+
+    /** Writes the manifest unless the folder already has this exact text. True if written. */
+    private fun writeManifest(tree: Uri, rootId: String, m: BackupManifest): Boolean {
+        val text = SonataJson.encodeToString(BackupManifest.serializer(), m)
+        if (text == lastManifest) return false
         val doc = existingDoc(tree, rootId, MANIFEST)
             ?: DocumentsContract.createDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, rootId), "application/octet-stream", MANIFEST)
-            ?: return
-        resolver.openOutputStream(doc, "wt")?.use { it.write(SonataJson.encodeToString(BackupManifest.serializer(), m).toByteArray()) }
+            ?: return false
+        resolver.openOutputStream(doc, "wt")?.use { it.write(text.toByteArray()) } ?: return false
+        lastManifest = text
+        return true
     }
 
     // ------------------------------------------------------------ archive
@@ -243,6 +307,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                     songsDirId?.let { id -> existingDoc(tree, id, file)?.let { resolver.openInputStream(it) } }
                 }
                 // keep mirroring into the same folder from now on
+                lastManifest = null
                 app.settingsStore.update { it.copy(backupTree = tree.toString()) }
             } catch (e: Exception) {
                 Log.w(TAG, "restore failed", e)
@@ -353,6 +418,10 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
         }
         mergeUser(m.user, remap)
         app.settingsStore.update { cur -> m.settings.copy(backupTree = cur.backupTree, lastBackupAt = cur.lastBackupAt) }
+        // the restored sound applies right away, not after the next launch
+        withContext(Dispatchers.Main) {
+            if (app.engine.state.value.pinned == null) app.engine.setFx(app.userStore.value.fx, persist = false)
+        }
         app.library.rescan()
         _state.value = State(message = "RESTORED · ${remap.size} SONGS MATCHED")
     }
@@ -388,6 +457,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                 playlists = lists.values.sortedBy { it.createdAt },
                 builds = builds.distinctBy(FxBuild::id),
                 fx = if (cur.fx.isNeutral) b.fx else cur.fx,
+                activeBuild = if (cur.fx.isNeutral) b.activeBuild else cur.activeBuild,
                 totalListenMs = maxOf(cur.totalListenMs, b.totalListenMs),
                 backupNames = cur.backupNames + b.backupNames.mapKeys { k(it.key) },
             )

@@ -711,3 +711,6 @@ fun fmtTotal(ms: Long): String {
 }
 
 fun pad3(n: Int) = "%03d".format(n)
+
+/** "1 TRACK", "4 TRACKS". */
+fun plural(n: Int, word: String) = if (n == 1) "1 $word" else "$n ${word}S"
