@@ -104,7 +104,7 @@ fun FxScreen() {
     val edit: ((FxSettings) -> FxSettings) -> Unit = { app.engine.editFx(it) }
     var saving by remember { mutableStateOf(false) }
     var buildMenu by remember { mutableStateOf<FxBuild?>(null) }
-    val activeId = st.pinned ?: lib.user.activeBuild
+    val activeId = st.pinned ?: lib.user.activeBuild ?: if (fx.isNeutral) BuiltInBuilds.all.first().id else null
     val active = activeId?.let { app.library.buildById(it) }
     val current = st.current?.let { lib.byKey[it] }
 
@@ -120,7 +120,7 @@ fun FxScreen() {
                         Label("Residual             03")
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Label(if (fx.bypass) "ORIGINAL" else "EDITED")
+                        Label(if (fx.bypass) "BYPASSED" else "FX ON")
                         Spacer(Modifier.height(4.dp))
                         Toggle(!fx.bypass) { on -> edit { it.copy(bypass = !on) } }
                     }

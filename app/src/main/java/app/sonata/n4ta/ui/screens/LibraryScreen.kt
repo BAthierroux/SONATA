@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.sonata.n4ta.SonataApp
 import app.sonata.n4ta.data.AlbumGroup
 import app.sonata.n4ta.data.LibraryView
@@ -50,6 +51,7 @@ import app.sonata.n4ta.ui.kit.Chip
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.IconBox
 import app.sonata.n4ta.ui.kit.Label
+import app.sonata.n4ta.ui.kit.Logo
 import app.sonata.n4ta.ui.kit.LocalLive
 import app.sonata.n4ta.ui.kit.LocalPalette
 import app.sonata.n4ta.ui.kit.PosterButton
@@ -225,17 +227,14 @@ private fun Header(lib: LibraryView, scanning: Boolean) {
         }
         Spacer(Modifier.height(10.dp))
         // the logo: ソ in the live accent, N4TA! in ink, breathing with the beat
-        val logoStyle = Type.logo.copy(fontSize = Type.logo.fontSize * 1.5f, lineHeight = Type.logo.lineHeight * 1.5f)
-        Row(
-            Modifier.graphicsLayer {
+        Logo(
+            Modifier.fillMaxWidth(0.94f).graphicsLayer {
                 val s = 1f + live.pulse * 0.035f
                 scaleX = s; scaleY = s
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
             },
-        ) {
-            AText("ソ", logoStyle, base = true)
-            SText("N4TA!", logoStyle, color = pal.ink)
-        }
+            maxSize = 66.sp,
+        )
         Spacer(Modifier.height(10.dp))
         Rule(thickness = 2.dp)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {

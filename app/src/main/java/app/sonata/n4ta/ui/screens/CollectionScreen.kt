@@ -31,6 +31,7 @@ import app.sonata.n4ta.ui.LocalNav
 import app.sonata.n4ta.ui.SmartKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.Confirm
+import app.sonata.n4ta.ui.kit.FitTitle
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.IconBox
 import app.sonata.n4ta.ui.kit.Label
@@ -87,7 +88,7 @@ fun CollectionScreen(d: Detail) {
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
-                        SText(title.uppercase(), Type.hero, color = pal.ink, maxLines = 3)
+                        FitTitle(title.uppercase(), Type.hero, color = pal.ink, maxLines = 3)
                         Spacer(Modifier.height(6.dp))
                         Squares()
                     }

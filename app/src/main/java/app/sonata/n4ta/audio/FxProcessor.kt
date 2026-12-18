@@ -15,10 +15,11 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * The SØN4TA sound rack: 10-band EQ, preamp, bass shelf, reverb, stereo width, 8D orbit,
+ * The ソN4TA! sound rack: 10-band EQ, preamp, bass shelf, reverb, stereo width, 8D orbit,
  * karaoke (centre cancel) and a safety limiter. Speed/pitch are handled by Sonic after this.
  *
  * Works on 16-bit or float PCM, so the very same processor renders exports in Transformer.
@@ -216,7 +217,8 @@ class FxProcessor(initial: FxSettings = FxSettings()) : BaseAudioProcessor() {
             v < -1f -> -1f
             else -> v
         }
-        if (isFloat) buf.putFloat(c) else buf.putShort((c * 32767f).toInt().toShort())
+        // the exact inverse of read(): an untouched sample comes back bit-identical
+        if (isFloat) buf.putFloat(c) else buf.putShort((c * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
     }
 
     override fun onFlush() {

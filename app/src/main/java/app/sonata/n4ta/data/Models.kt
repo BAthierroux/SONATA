@@ -131,7 +131,9 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.PAPER,
     val accentMode: AccentMode = AccentMode.SPECTRUM,
     /** seconds for one full colour cycle */
-    val driftPeriod: Int = 240,
+    val driftPeriod: Int = 900,
+    /** wall-clock time at which the drift is at red; set on first launch */
+    val hueEpoch: Long = 0,
     val fixedHue: Float = 26.5f,
     /** 0..1 how much the UI breathes with the beat */
     val pulse: Float = 0.6f,

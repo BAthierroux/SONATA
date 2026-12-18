@@ -28,6 +28,7 @@ import app.sonata.n4ta.data.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import kotlin.concurrent.thread
 
 /**
  * Renders a song through the current build (speed, pitch, EQ, reverb...) into a new .m4a
@@ -82,9 +83,16 @@ class Exporter(private val context: Context) {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     transformer = null
-                    val saved = publish(tmp, outName, song)
-                    tmp.delete()
-                    _state.value = if (saved != null) State(done = outName) else State(error = "Could not save the file")
+                    thread(name = "sonata-publish") {
+                        try {
+                            Mp4Tags.write(tmp, "${song.title} ($suffix)", song.artist, "SONATA EXPORTS")
+                        } catch (_: Exception) {
+                            // untagged is still a perfectly good file
+                        }
+                        val saved = publish(tmp, outName, song)
+                        tmp.delete()
+                        _state.value = if (saved != null) State(done = outName) else State(error = "Could not save the file")
+                    }
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {

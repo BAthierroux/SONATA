@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Binding a controller keeps the playback service (and its media session) alive,
-        // which is what puts SØN4TA on the lock screen and in quick settings.
+        // which is what puts ソN4TA! on the lock screen and in quick settings.
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
     }
 

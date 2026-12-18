@@ -47,7 +47,7 @@ private class SessionPlayer(private val engine: SonataEngine, player: Player) : 
     }
 }
 
-/** Lock screen / notification / quick settings artwork: the SØN4TA poster in the live accent. */
+/** Lock screen / notification / quick settings artwork: the ソN4TA! poster in the live accent. */
 private class PosterBitmapLoader(context: Context, private val app: SonataApp) : BitmapLoader {
     private val fallback = DataSourceBitmapLoader(context)
     private val exec = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())

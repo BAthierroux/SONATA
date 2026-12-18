@@ -267,7 +267,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                         }
                         found
                     }
-                } ?: error("That file is not a SØN4TA backup")
+                } ?: error("That file is not a ソN4TA! backup")
                 // pass 2: songs, streamed
                 val wanted = plan(m)
                 _state.value = State(true, "RESTORING SONGS", 0, wanted.size)

@@ -138,7 +138,7 @@ fun NowPlaying() {
                         Spacer(Modifier.width(8.dp))
                         Label("NOW PLAYING", bold = true, color = pal.ink)
                     }
-                    Label(st.label.ifBlank { "SØN4TA" } + "  ·  " + when (st.shuffle) {
+                    Label(st.label.ifBlank { "ソN4TA!" } + "  ·  " + when (st.shuffle) {
                         ShuffleMode.OFF -> "IN ORDER"
                         ShuffleMode.RANDOM -> "SHUFFLE"
                         ShuffleMode.SMART -> "SMART SHUFFLE"

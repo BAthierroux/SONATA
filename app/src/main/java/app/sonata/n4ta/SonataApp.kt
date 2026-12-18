@@ -59,6 +59,11 @@ class SonataApp : Application() {
         settingsStore = JsonStore(File(filesDir, "settings.json"), Settings.serializer(), Settings(), ioScope)
         playbackStore = JsonStore(File(filesDir, "playback.json"), PlaybackSnapshot.serializer(), PlaybackSnapshot(), ioScope)
 
+        if (settingsStore.value.hueEpoch == 0L) {
+            // the drift starts at red on the first launch
+            settingsStore.update { it.copy(hueEpoch = System.currentTimeMillis()) }
+        }
+
         library = Library(this, appScope, userStore, settingsStore)
         art = ArtRepo(this)
         pulse = PulseRepo(this, appScope)

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.sonata.n4ta.BuildConfig
 import app.sonata.n4ta.SonataApp
 import app.sonata.n4ta.data.AccentMode
@@ -48,6 +49,7 @@ import app.sonata.n4ta.ui.kit.Accent
 import app.sonata.n4ta.ui.kit.Chip
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.Label
+import app.sonata.n4ta.ui.kit.Logo
 import app.sonata.n4ta.ui.kit.LocalLive
 import app.sonata.n4ta.ui.kit.LocalPalette
 import app.sonata.n4ta.ui.kit.PosterButton
@@ -88,7 +90,7 @@ fun SystemScreen() {
                 Row {
                     Squares()
                     Spacer(Modifier.weight(1f))
-                    Label("SYSTEM / ITER -0${BuildConfig.VERSION_NAME.replace(".", "")}")
+                    Label("SYSTEM / V${BuildConfig.VERSION_NAME}")
                 }
                 Spacer(Modifier.height(6.dp))
                 SText("SYS", Type.hero, color = pal.ink)
@@ -134,7 +136,7 @@ fun SystemScreen() {
                 Spacer(Modifier.height(10.dp))
                 PosterButton("EXPORT EVERYTHING AS ONE .ZIP", Modifier.fillMaxWidth(), G.EXPORT, filled = false) { actions.createArchive() }
                 Spacer(Modifier.height(8.dp))
-                Label("songs + the app + favourites, plays, lists, builds, settings")
+                SText("Songs, the app itself, favourites, play counts, playlists, builds and settings, in one file.", Type.small, color = pal.grey)
                 Spacer(Modifier.height(14.dp))
                 SText("NEW PHONE?", Type.h3, color = pal.ink)
                 SText(
@@ -187,7 +189,9 @@ fun SystemScreen() {
                         Label("ONE CYCLE", Modifier.width(80.dp))
                         SText(cycle(s.driftPeriod), Type.monoB, color = pal.ink)
                     }
-                    RulerSlider(s.driftPeriod.toFloat(), 30f..1800f, 240f, step = 30f) { v -> set { it.copy(driftPeriod = v.roundToInt()) } }
+                    RulerSlider(s.driftPeriod.toFloat(), 60f..3600f, 900f, step = 60f) { v ->
+                        set { it.copy(driftPeriod = v.roundToInt(), hueEpoch = Accent.epochFor(v.roundToInt(), System.currentTimeMillis(), it)) }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -280,9 +284,7 @@ fun SystemScreen() {
             Column {
                 SectionHeader("06", "ABOUT")
                 Row(verticalAlignment = Alignment.Bottom) {
-                    AText("ソ", Type.logo, base = true)
-                    SText("N4TA!", Type.logo, color = pal.ink)
-                    Spacer(Modifier.weight(1f))
+                    Logo(Modifier.weight(1f), maxSize = 40.sp)
                     Label("v${BuildConfig.VERSION_NAME}")
                 }
                 SText("Offline music player. No account, no ads, no tracking. Your songs never leave the phone unless you back them up.", Type.small, color = pal.grey)

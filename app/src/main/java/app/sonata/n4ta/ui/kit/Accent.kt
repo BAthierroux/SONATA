@@ -36,11 +36,21 @@ object Accent {
     private val inkBase = Lut(0.655, 0.200)
     private val inkLit = Lut(0.755, 0.175)
 
-    fun hueAt(timeMs: Long, s: Settings): Float {
+    /** 0..1 position in the drift cycle at [timeMs]. */
+    fun phaseAt(timeMs: Long, s: Settings): Double {
         val period = (s.driftPeriod.coerceAtLeast(10) * 1000L)
-        val phase = (timeMs % period).toDouble() / period
+        return Math.floorMod(timeMs - s.hueEpoch, period).toDouble() / period
+    }
+
+    /** Keeps the colour where it is when the cycle length changes. */
+    fun epochFor(newPeriodSec: Int, timeMs: Long, s: Settings): Long =
+        timeMs - (phaseAt(timeMs, s) * newPeriodSec.coerceAtLeast(10) * 1000L).toLong()
+
+    fun hueAt(timeMs: Long, s: Settings): Float {
+        val phase = phaseAt(timeMs, s)
         return when (s.accentMode) {
-            AccentMode.SPECTRUM -> (BASE_HUE + phase * 360.0).toFloat()
+            // lingers around red (2.5x slower there than on the far side of the wheel)
+            AccentMode.SPECTRUM -> (BASE_HUE + (phase - 0.6 * sin(2 * PI * phase) / (2 * PI)) * 360.0).toFloat()
             AccentMode.WARM -> (BASE_HUE + 36.0 * sin(phase * 2 * PI)).toFloat()
             AccentMode.FIXED -> s.fixedHue
         }

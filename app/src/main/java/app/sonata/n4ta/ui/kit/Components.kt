@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -128,6 +130,58 @@ fun AText(
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalPalette.current.grey, bold: Boolean = false) {
     SText(text.uppercase(), if (bold) Type.labelB else Type.label, modifier, color, maxLines = 1)
+}
+
+/**
+ * A big poster title that never breaks inside a word: the type shrinks until the longest word
+ * fits on its own line and the whole title fits in [maxLines].
+ */
+@Composable
+fun FitTitle(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = LocalPalette.current.ink,
+    maxLines: Int = 3,
+    minSize: TextUnit = 26.sp,
+) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val maxW = constraints.maxWidth
+        val sized = remember(text, maxW, style) {
+            if (!constraints.hasBoundedWidth) return@remember style
+            val words = text.split(' ', '\n').filter { it.isNotEmpty() }
+            var size = style.fontSize.value
+            var st = style
+            while (size > minSize.value) {
+                st = style.copy(fontSize = size.sp, lineHeight = (size * style.lineHeight.value / style.fontSize.value).sp)
+                val wordsFit = words.all { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width <= maxW }
+                val lines = measurer.measure(text, st, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW)).lineCount
+                if (wordsFit && lines <= maxLines) break
+                size -= 3f
+            }
+            st
+        }
+        SText(text, sized, color = color, maxLines = maxLines)
+    }
+}
+
+/** ソN4TA! — ソ in the accent, N4TA! in ink, never wider than the space it gets. */
+@Composable
+fun Logo(modifier: Modifier = Modifier, maxSize: TextUnit = 88.sp) {
+    val pal = LocalPalette.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val ref = remember { Type.logo.copy(fontSize = 100.sp, lineHeight = 100.sp) }
+        val refW = remember(measurer) { measurer.measure("ソN4TA!", ref, softWrap = false, maxLines = 1).size.width.coerceAtLeast(1) }
+        val fit = if (constraints.hasBoundedWidth) 100f * constraints.maxWidth / refW * 0.97f else maxSize.value
+        val sz = minOf(maxSize.value, fit)
+        val style = Type.logo.copy(fontSize = sz.sp, lineHeight = sz.sp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            AText("ソ", style, maxLines = 1, base = true)
+            SText("N4TA!", style, color = pal.ink, maxLines = 1, overflow = TextOverflow.Clip)
+        }
+    }
 }
 
 @Composable
@@ -650,7 +704,9 @@ fun fmtTotal(ms: Long): String {
     return when {
         h >= 100 -> "${h}H"
         h > 0 -> "%dH %02dM".format(h, m % 60)
-        else -> "${m}M"
+        m >= 10 -> "${m}M"
+        m > 0 -> "%dM %02dS".format(m, (ms / 1000) % 60)
+        else -> "${ms / 1000}S"
     }
 }
 

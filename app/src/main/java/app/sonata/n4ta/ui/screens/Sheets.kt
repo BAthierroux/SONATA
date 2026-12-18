@@ -49,6 +49,7 @@ import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.Glyph
 import app.sonata.n4ta.ui.kit.IconBox
 import app.sonata.n4ta.ui.kit.Label
+import app.sonata.n4ta.ui.kit.Logo
 import app.sonata.n4ta.ui.kit.LocalPalette
 import app.sonata.n4ta.ui.kit.PosterButton
 import app.sonata.n4ta.ui.kit.PosterDialog
@@ -376,13 +377,11 @@ fun PermissionScreen() {
     Column(
         Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp)
-            .padding(top = 64.dp, bottom = 40.dp),
+            .padding(top = 64.dp, bottom = 24.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            AText("ソ", Type.logo.copy(fontSize = Type.logo.fontSize * 2f, lineHeight = Type.logo.lineHeight * 2f), base = true)
-            SText("N4TA!", Type.logo.copy(fontSize = Type.logo.fontSize * 2f, lineHeight = Type.logo.lineHeight * 2f), color = pal.ink)
-        }
+        Logo(Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
         Rule(thickness = 2.dp)
         Spacer(Modifier.height(16.dp))
@@ -391,13 +390,13 @@ fun PermissionScreen() {
         SText("LET ME READ YOUR MUSIC", Type.h1, color = pal.ink)
         Spacer(Modifier.height(10.dp))
         SText(
-            "SØN4TA plays the songs stored on this phone. It only reads audio files — nothing leaves your device unless you make a backup.",
+            "ソN4TA! plays the songs stored on this phone. It only reads audio files — nothing leaves your device unless you make a backup.",
             Type.body, color = pal.grey,
         )
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Chip("01 READ AUDIO", true) {}
-            Chip("02 NOTIFY", false) {}
+            if (android.os.Build.VERSION.SDK_INT >= 33) Chip("02 NOTIFY", false) {}
         }
         Spacer(Modifier.height(12.dp))
         PosterButton("ALLOW", Modifier.fillMaxWidth().height(58.dp), G.ARROW_DL) { actions.requestPermission() }
