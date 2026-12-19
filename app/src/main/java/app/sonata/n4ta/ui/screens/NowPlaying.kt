@@ -11,6 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -169,7 +170,9 @@ fun NowPlaying() {
                                     .padding(top = 12.dp)
                                     .size(artSize)
                                     .cropMarks(12.dp, (-6).dp)
-                                    .detectBox("TRACK_${pad3(st.index + 1)}  ·  ×${stat?.plays ?: 0}"),
+                                    .detectBox("TRACK_${pad3(st.index + 1)}  ·  ×${stat?.plays ?: 0}")
+                                    // hold the poster to edit its portrait (cover + credits)
+                                    .pointerInput(s?.key) { detectTapGestures(onLongPress = { s?.let { nav.editSong = it } }) },
                             ) {
                                 PosterArt(s, Modifier.fillMaxSize())
                             }

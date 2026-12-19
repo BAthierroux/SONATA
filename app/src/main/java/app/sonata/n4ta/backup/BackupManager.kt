@@ -11,6 +11,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import app.sonata.n4ta.SonataApp
+import app.sonata.n4ta.data.Covers
 import app.sonata.n4ta.data.FxBuild
 import app.sonata.n4ta.data.Playlist
 import app.sonata.n4ta.data.Settings
@@ -134,7 +135,9 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
         job = scope.launch(Dispatchers.IO) {
             try {
                 val tree = Uri.parse(treeStr)
-                if (writeManifest(tree, DocumentsContract.getTreeDocumentId(tree), manifest(app.userStore.value.backupNames))) {
+                val rootId = DocumentsContract.getTreeDocumentId(tree)
+                mirrorCovers(tree, rootId)
+                if (writeManifest(tree, rootId, manifest(app.userStore.value.backupNames))) {
                     app.settingsStore.update { it.copy(lastBackupAt = System.currentTimeMillis()) }
                 }
             } catch (e: Exception) {
@@ -200,6 +203,7 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                     if (!quiet || todo.isNotEmpty()) _state.value = State(true, "MIRRORING", done, todo.size)
                 }
                 app.userStore.update { it.copy(backupNames = names) }
+                mirrorCovers(tree, rootId)
                 lastManifest = null // an explicit sync always rewrites it
                 writeManifest(tree, rootId, manifest(names))
                 copyInstaller(tree, rootId)
@@ -264,6 +268,14 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                         } catch (e: Exception) {
                             Log.w(TAG, "installer not added", e)
                         }
+                        for ((key, meta) in app.userStore.value.meta) {
+                            val f = Covers.file(app, key)
+                            if (meta.coverAt > 0 && f.exists()) {
+                                zip.putNextEntry(ZipEntry("covers/${Covers.safe(key)}.jpg"))
+                                f.inputStream().use { it.copyTo(zip) }
+                                zip.closeEntry()
+                            }
+                        }
                         all.forEachIndexed { i, s ->
                             try {
                                 resolver.openInputStream(s.uri)?.use { inp ->
@@ -303,6 +315,19 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                 val m = resolver.openInputStream(manDoc)?.use { SonataJson.decodeFromString(BackupManifest.serializer(), it.readBytes().decodeToString()) }
                     ?: error("Cannot read the backup")
                 val songsDirId = existingDoc(tree, rootId, "songs")?.let { DocumentsContract.getDocumentId(it) }
+                val coversDirId = existingDoc(tree, rootId, "covers")?.let { DocumentsContract.getDocumentId(it) }
+                if (coversDirId != null) {
+                    for ((key, meta) in m.user.meta) {
+                        if (meta.coverAt <= 0) continue
+                        try {
+                            existingDoc(tree, coversDirId, "${Covers.safe(key)}.jpg")?.let { doc ->
+                                resolver.openInputStream(doc)?.use { inp -> stagedCover(key).outputStream().use { inp.copyTo(it) } }
+                            }
+                        } catch (e: Exception) {
+                            Log.w(TAG, "cover not restored $key", e)
+                        }
+                    }
+                }
                 restore(m) { file ->
                     songsDirId?.let { id -> existingDoc(tree, id, file)?.let { resolver.openInputStream(it) } }
                 }
@@ -343,7 +368,12 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                         while (e != null) {
                             val name = e.name.removePrefix("songs/")
                             val bs = wanted[name]
-                            if (e.name.startsWith("songs/") && bs != null) {
+                            if (e.name.startsWith("covers/") && e.name.endsWith(".jpg")) {
+                                val safe = e.name.removePrefix("covers/").removeSuffix(".jpg")
+                                m.user.meta.keys.firstOrNull { Covers.safe(it) == safe }?.let { key ->
+                                    stagedCover(key).outputStream().use { z.copyTo(it) }
+                                }
+                            } else if (e.name.startsWith("songs/") && bs != null) {
                                 writeSong(bs, z)
                                 done++
                                 _state.value = State(true, "RESTORING SONGS", done, wanted.size)
@@ -452,6 +482,16 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                 if (existing == null || existing.updatedAt < p.updatedAt) lists[p.id] = mapped
             }
             val builds = (cur.builds + b.builds.filter { nb -> cur.builds.none { it.id == nb.id } })
+            // your title / artist / album edits and covers: what's already on this phone wins
+            val meta = cur.meta.toMutableMap()
+            for ((oldKey, bm) in b.meta) {
+                val key = k(oldKey)
+                if (key in meta) continue
+                val staged = stagedCover(oldKey)
+                val restoredCover = bm.coverAt > 0 && staged.exists() && staged.renameTo(Covers.file(app, key))
+                meta[key] = bm.copy(coverAt = if (restoredCover) System.currentTimeMillis() else 0)
+            }
+            stagingDir().deleteRecursively()
             cur.copy(
                 stats = stats,
                 playlists = lists.values.sortedBy { it.createdAt },
@@ -460,7 +500,38 @@ class BackupManager(private val app: SonataApp, private val scope: CoroutineScop
                 activeBuild = if (cur.fx.isNeutral) b.activeBuild else cur.activeBuild,
                 totalListenMs = maxOf(cur.totalListenMs, b.totalListenMs),
                 backupNames = cur.backupNames + b.backupNames.mapKeys { k(it.key) },
+                meta = meta.filterValues { !it.isEmpty },
             )
+        }
+    }
+
+    // ------------------------------------------------------------ covers
+
+    private fun stagingDir() = File(app.cacheDir, "restore-covers").apply { mkdirs() }
+    private fun stagedCover(key: String) = File(stagingDir(), "${Covers.safe(key)}.jpg")
+
+    /** Copies your custom covers into covers/ next to the songs. */
+    private fun mirrorCovers(tree: Uri, rootId: String) {
+        val metas = app.userStore.value.meta.filter { it.value.coverAt > 0 }
+        if (metas.isEmpty()) return
+        try {
+            val dir = findOrCreate(tree, rootId, "covers", DocumentsContract.Document.MIME_TYPE_DIR) ?: return
+            val dirId = DocumentsContract.getDocumentId(dir)
+            val existing = children(tree, dirId)
+            if (".nomedia" !in existing) {
+                try { DocumentsContract.createDocument(resolver, dir, "application/octet-stream", ".nomedia") } catch (_: Exception) {}
+            }
+            for (key in metas.keys) {
+                val f = Covers.file(app, key)
+                val name = "${Covers.safe(key)}.jpg"
+                if (!f.exists() || existing[name] == f.length()) continue
+                val doc = existingDoc(tree, dirId, name)
+                    ?: DocumentsContract.createDocument(resolver, dir, "application/octet-stream", name)
+                    ?: continue
+                resolver.openOutputStream(doc, "wt")?.use { out -> f.inputStream().use { it.copyTo(out) } }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "covers not mirrored", e)
         }
     }
 

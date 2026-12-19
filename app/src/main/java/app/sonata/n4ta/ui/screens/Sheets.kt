@@ -148,6 +148,7 @@ fun SongSheet(song: Song) {
                 app.exporter.export(song, app.engine.fx.value, b)
                 close()
             }
+            SheetAction(G.DISC, "EDIT PORTRAIT", sub = "your own cover, title, artist and album") { nav.editSong = song; close() }
             SheetAction(G.SHARE, "SHARE") { actions.share(song); close() }
             SheetAction(G.INFO, "INFO") { info = true }
             if (stat.hidden) {

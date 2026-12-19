@@ -39,6 +39,8 @@ class Nav {
     var nowPlaying by mutableStateOf(false)
     var queue by mutableStateOf(false)
     var songMenu by mutableStateOf<Song?>(null)
+    /** the portrait (cover + credits) editor */
+    var editSong by mutableStateOf<Song?>(null)
     var addToPlaylist by mutableStateOf<List<String>?>(null)
     var pickSongsFor by mutableStateOf<String?>(null)
     var toast by mutableStateOf<Toast?>(null)
@@ -55,6 +57,7 @@ class Nav {
     }
 
     fun back(): Boolean = when {
+        editSong != null -> { editSong = null; true }
         songMenu != null -> { songMenu = null; true }
         addToPlaylist != null -> { addToPlaylist = null; true }
         pickSongsFor != null -> { pickSongsFor = null; true }

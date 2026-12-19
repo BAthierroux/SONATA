@@ -91,6 +91,7 @@ import app.sonata.n4ta.ui.screens.PermissionScreen
 import app.sonata.n4ta.ui.screens.QueueSheet
 import app.sonata.n4ta.ui.screens.SongPickerDialog
 import app.sonata.n4ta.ui.screens.SongSheet
+import app.sonata.n4ta.ui.screens.CoverEditor
 import app.sonata.n4ta.ui.screens.SystemScreen
 import app.sonata.n4ta.ui.screens.VaultScreen
 import kotlinx.coroutines.delay
@@ -248,6 +249,7 @@ fun SonataRoot() {
                     }
                     if (nav.queue) QueueSheet()
                     nav.songMenu?.let { SongSheet(it) }
+                    nav.editSong?.let { s -> CoverEditor(SonataApp.instance.library.view.collectAsState().value.byKey[s.key] ?: s) }
                     nav.addToPlaylist?.let { AddToPlaylistDialog(it) }
                     nav.pickSongsFor?.let { SongPickerDialog(it) }
                 }

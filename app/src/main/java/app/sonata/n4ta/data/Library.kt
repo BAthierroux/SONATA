@@ -79,8 +79,10 @@ class Library(
         songs.value = list
         loaded.value = true
         onScanned?.invoke(list)
-        // equality, not identity: an unchanged scan is an equal list, and StateFlow skips it
-        return withTimeoutOrNull(20_000) { view.first { it.loaded && it.all == list } } ?: view.value
+        // equality, not identity: an unchanged scan is an equal list, and StateFlow skips it.
+        // Keys, because the view carries your title / cover edits on top of the scan.
+        val keys = list.map { it.key }
+        return withTimeoutOrNull(20_000) { view.first { v -> v.loaded && v.all.size == keys.size && v.all.map { it.key } == keys } } ?: view.value
     }
 
     suspend fun awaitLoaded(): LibraryView {
@@ -115,7 +117,16 @@ class Library(
         val hidden = ArrayList<Song>()
         val favs = ArrayList<Song>()
         val folderCounts = HashMap<String, Int>()
-        for (s in all) {
+        val edited = if (u.meta.isEmpty()) all else all.map { s ->
+            val m = u.meta[s.key] ?: return@map s
+            s.copy(
+                title = m.title ?: s.title,
+                artist = m.artist ?: s.artist,
+                album = m.album ?: s.album,
+                coverRev = m.coverAt,
+            )
+        }
+        for (s in edited) {
             folderCounts[s.folder] = (folderCounts[s.folder] ?: 0) + 1
             if (s.folder in excluded) continue
             byKey[s.key] = s
@@ -151,7 +162,7 @@ class Library(
         val folders = folderCounts.map { (p, n) -> FolderInfo(p, n, p in excluded) }.sortedBy { it.path.lowercase() }
 
         return LibraryView(
-            all = all,
+            all = edited,
             byKey = byKey,
             visible = visible,
             hidden = hidden,
@@ -168,6 +179,32 @@ class Library(
     }
 
     // ---------- user actions ----------
+
+    /** Title / artist / album edits. Blank or equal-to-the-file values go back to the file's tags. */
+    fun setInfo(song: Song, original: Song, title: String, artist: String, album: String) {
+        fun norm(v: String, orig: String) = v.trim().takeIf { it.isNotEmpty() && it != orig }
+        editMeta(song.key) { it.copy(title = norm(title, original.title), artist = norm(artist, original.artist), album = norm(album, original.album)) }
+    }
+
+    fun setCover(key: String, bitmap: android.graphics.Bitmap) {
+        Covers.save(context, key, bitmap)
+        editMeta(key) { it.copy(coverAt = System.currentTimeMillis()) }
+    }
+
+    fun clearCover(key: String) {
+        Covers.delete(context, key)
+        editMeta(key) { it.copy(coverAt = 0) }
+    }
+
+    /** The song as the file tags describe it, without your edits. */
+    fun original(key: String): Song? = songs.value.firstOrNull { it.key == key }
+
+    private fun editMeta(key: String, fn: (SongMeta) -> SongMeta) {
+        user.update { u ->
+            val m = fn(u.meta[key] ?: SongMeta())
+            u.copy(meta = if (m.isEmpty) u.meta - key else u.meta + (key to m))
+        }
+    }
 
     private fun editStat(key: String, fn: (SongStat) -> SongStat) {
         user.update { u -> u.copy(stats = u.stats + (key to fn(u.stat(key)))) }
@@ -220,8 +257,10 @@ class Library(
             u.copy(
                 stats = u.stats - keys.toSet(),
                 playlists = u.playlists.map { p -> p.copy(keys = p.keys.filterNot { it in keys }) },
+                meta = u.meta - keys.toSet(),
             )
         }
+        keys.forEach { Covers.delete(context, it) }
         songs.value = songs.value.filterNot { it.key in keys }
     }
 

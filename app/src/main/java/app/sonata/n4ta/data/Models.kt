@@ -20,6 +20,8 @@ data class Song(
     val mime: String?,
     val track: Int,
     val year: Int,
+    /** > 0 when the user made their own cover (its save time, used to refresh caches) */
+    val coverRev: Long = 0,
 ) {
     val initial: String
         get() = title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
@@ -38,6 +40,18 @@ data class SongStat(
     /** id of a build that auto-loads whenever this song plays */
     val pin: String? = null,
 )
+
+/** Your own title / artist / album and cover for a song. Null fields keep the file's tags. */
+@Serializable
+data class SongMeta(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    /** > 0: a custom cover is saved as covers/<key>.jpg (value = when it was saved) */
+    val coverAt: Long = 0,
+) {
+    val isEmpty: Boolean get() = title == null && artist == null && album == null && coverAt == 0L
+}
 
 @Serializable
 data class Playlist(
@@ -145,6 +159,8 @@ data class UserData(
     /** song key -> file name inside the backup folder */
     val backupNames: Map<String, String> = emptyMap(),
     val totalListenMs: Long = 0,
+    /** song key -> your edits (title, artist, album, cover) */
+    val meta: Map<String, SongMeta> = emptyMap(),
 ) {
     fun stat(key: String): SongStat = stats[key] ?: EMPTY_STAT
 

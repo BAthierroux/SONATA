@@ -46,13 +46,13 @@ private val artIo = Dispatchers.IO.limitedParallelism(4)
 
 @Composable
 fun rememberSource(song: Song?, size: Int): State<ImageBitmap?> =
-    produceState<ImageBitmap?>(null, song?.key, size) {
+    produceState<ImageBitmap?>(null, song?.key, song?.coverRev, size) {
         value = song?.let { s -> withContext(artIo) { SonataApp.instance.art.source(s, size)?.asImageBitmap() } }
     }
 
 @Composable
 fun rememberMask(song: Song?, size: Int): State<ImageBitmap?> =
-    produceState<ImageBitmap?>(null, song?.key, size) {
+    produceState<ImageBitmap?>(null, song?.key, song?.coverRev, size) {
         value = song?.let { s -> withContext(Dispatchers.Default) { SonataApp.instance.art.mask(s, size).asImageBitmap() } }
     }
 

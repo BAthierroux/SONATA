@@ -38,6 +38,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.ln
@@ -181,6 +184,24 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
                 tick()
             }
         }
+        // portrait edits (title, artist, cover) reach the lock screen, notification and widget at once
+        scope.launch {
+            app.library.view.map { it.user.meta }.distinctUntilChanged().drop(1).collect { refreshMetadata() }
+        }
+    }
+
+    private fun refreshMetadata() {
+        val byKey = app.library.view.value.byKey
+        for (i in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(i)
+            val s = byKey[item.mediaId] ?: continue
+            val fresh = itemFor(s)
+            val md = item.mediaMetadata
+            if (md.title != s.title || md.artist != s.artist || md.albumTitle != s.album || md.artworkUri != fresh.mediaMetadata.artworkUri) {
+                player.replaceMediaItem(i, fresh)
+            }
+        }
+        sync()
     }
 
     // ------------------------------------------------------------------ state
@@ -232,7 +253,7 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
                 .setArtist(s.artist)
                 .setAlbumTitle(s.album)
                 .setDisplayTitle(s.title)
-                .setArtworkUri(Uri.parse("sonata://art/${Uri.encode(s.key)}"))
+                .setArtworkUri(Uri.parse("sonata://art/${Uri.encode(s.key)}" + if (s.coverRev > 0) "?v=${s.coverRev}" else ""))
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build(),

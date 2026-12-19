@@ -161,23 +161,39 @@ class ArtRepo(private val context: Context) {
         return t
     }
 
-    /** Real artwork (blocking). */
+    private fun id(song: Song) = if (song.coverRev > 0) "${song.key}#${song.coverRev}" else song.key
+
+    /** Real artwork (blocking): your own cover if you made one, else the file's. */
     fun source(song: Song, size: Int): Bitmap? {
-        val ck = "${song.key}@$size"
+        val id = id(song)
+        val ck = "$id@$size"
         sources.get(ck)?.let { return it }
-        if (song.key in noArt) return null
+        if (id in noArt) return null
         val bmp = loadSource(song, size)
-        if (bmp == null) noArt += song.key else sources.put(ck, bmp)
+        if (bmp == null) noArt += id else sources.put(ck, bmp)
         return bmp
     }
 
     fun hasArt(song: Song): Boolean? = when {
-        song.key in noArt -> false
-        sources.snapshot().keys.any { it.startsWith(song.key + "@") } -> true
+        id(song) in noArt -> false
+        sources.snapshot().keys.any { it.startsWith(id(song) + "@") } -> true
         else -> null
     }
 
+    /** The file's own embedded / album artwork, ignoring custom covers (blocking). */
+    fun fileArt(song: Song, size: Int): Bitmap? = loadSource(song.copy(coverRev = 0), size)
+
     private fun loadSource(song: Song, size: Int): Bitmap? {
+        if (song.coverRev > 0) {
+            val f = app.sonata.n4ta.data.Covers.file(context, song.key)
+            if (f.exists()) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= size) sample *= 2
+                BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.let { return scaleTo(it, size) }
+            }
+        }
         if (Build.VERSION.SDK_INT >= 29) {
             try {
                 return context.contentResolver.loadThumbnail(song.uri, Size(size, size), null)
@@ -247,7 +263,7 @@ class ArtRepo(private val context: Context) {
 
     /** Halftone dots for this song, black on transparent. Blocking. */
     fun mask(song: Song, size: Int): Bitmap {
-        val ck = "${song.key}@$size"
+        val ck = "${id(song)}@$size"
         masks.get(ck)?.let { return it }
         val src = source(song, 512) ?: procedural(song, 512)
         val cell = (size / 62f).coerceAtLeast(3.2f)
