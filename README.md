@@ -62,6 +62,11 @@ your phone. Install `SONATA-Setup-….exe`, then:
 3. In SONATA on the PC, pick the phone (it is found on the Wi-Fi automatically, or type the
    address the phone shows) and type the code.
 
+The installer isn't code-signed, so Windows SmartScreen will say it "protected your PC": click
+**More info → Run anyway**. It installs for your user only (no admin prompt). If Windows asks
+whether SONATA may use the network, allow **private networks**: that is how it finds the phone.
+The mirror lives in `%APPDATA%\SONATA` and is kept if you uninstall.
+
 From then on the PC keeps a full copy of the library — songs, covers, edits, favourites,
 playlists and builds — so it plays offline too. A song added on the phone shows up on the PC
 within seconds; one deleted or hidden on the phone disappears there. Favourites and plays made on
