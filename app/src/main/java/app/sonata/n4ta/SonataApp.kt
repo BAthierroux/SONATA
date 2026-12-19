@@ -47,6 +47,7 @@ class SonataApp : Application() {
     lateinit var backup: BackupManager
     lateinit var exporter: Exporter
     lateinit var engine: SonataEngine
+    lateinit var link: app.sonata.n4ta.link.Link
 
     @Volatile
     var engineReady = false
@@ -71,6 +72,7 @@ class SonataApp : Application() {
         backup = BackupManager(this, appScope)
         exporter = Exporter(this)
         engine = SonataEngine(this, appScope)
+        link = app.sonata.n4ta.link.Link(this, ioScope)
         engineReady = true
 
         library.onScanned = { backup.onLibraryScanned(it) }
@@ -82,6 +84,12 @@ class SonataApp : Application() {
         }
         library.rescan()
 
+        // the desktop link runs whenever it's switched on
+        appScope.launch {
+            settings.map { it.linkEnabled }.distinctUntilChanged().collect { on ->
+                if (on) app.sonata.n4ta.link.LinkService.start(this@SonataApp) else app.sonata.n4ta.link.LinkService.stop(this@SonataApp)
+            }
+        }
         // settings that need to reach the player / library
         appScope.launch {
             settings.map { it.skipSilence }.distinctUntilChanged().collect { engine.setSkipSilence(it) }

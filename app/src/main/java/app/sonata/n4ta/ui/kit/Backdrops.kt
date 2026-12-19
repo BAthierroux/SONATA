@@ -514,13 +514,13 @@ private fun CacheDrawScope.thermal(pal: Palette, live: Live, tm: TextMeasurer): 
             val topY = pp.y - pp.s * 1.75f + jy
             val bw = pp.s * 1.7f
             val bh = pp.s * 1.95f
-            drawRect(accent.copy(alpha = 0.8f), Offset(left, topY), Size(bw, bh), style = Stroke(st))
+            drawRect(accent.copy(alpha = 0.4f + 0.5f * k), Offset(left, topY), Size(bw, bh), style = Stroke(st))
             val lay = tags[pp.id] ?: continue
-            drawRect(accent.copy(alpha = 0.9f), Offset(left - st / 2, topY - lay.size.height - 3.dp.toPx()), Size(lay.size.width + 8.dp.toPx(), lay.size.height + 3.dp.toPx()))
-            drawText(lay, color = OnAccent, topLeft = Offset(left + 4.dp.toPx() - st / 2, topY - lay.size.height - 1.5.dp.toPx()))
+            drawRect(accent.copy(alpha = 0.45f + 0.45f * k), Offset(left - st / 2, topY - lay.size.height - 3.dp.toPx()), Size(lay.size.width + 8.dp.toPx(), lay.size.height + 3.dp.toPx()))
+            drawText(lay, color = OnAccent.copy(alpha = 0.85f), topLeft = Offset(left + 4.dp.toPx() - st / 2, topY - lay.size.height - 1.5.dp.toPx()))
             val conf = 0.80f + r.nextFloat() * 0.19f
             val cl = tm.measure("%.2f".format(conf), tiny)
-            drawText(cl, color = accent, topLeft = Offset(left + 2.dp.toPx(), topY + bh + 2.dp.toPx()))
+            drawText(cl, color = accent.copy(alpha = 0.6f), topLeft = Offset(left + 2.dp.toPx(), topY + bh + 2.dp.toPx()))
         }
         // viewfinder corners
         val m = 12.dp.toPx()

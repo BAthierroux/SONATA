@@ -152,9 +152,12 @@ fun SystemScreen() {
         }
 
         // -------------------------------------------------------------- look
+        // -------------------------------------------------------------- desktop link
+        item("desktop") { DesktopLinkSection("02") }
+
         item("look") {
             Column {
-                SectionHeader("02", "LOOK")
+                SectionHeader("03", "LOOK")
                 Label("THEME")
                 Spacer(Modifier.height(6.dp))
                 Segmented(listOf(ThemeMode.PAPER to "PAPER", ThemeMode.INK to "INK", ThemeMode.AUTO to "AUTO"), s.theme) { v -> set { it.copy(theme = v) } }
@@ -228,7 +231,7 @@ fun SystemScreen() {
         // -------------------------------------------------------------- playback
         item("play") {
             Column {
-                SectionHeader("03", "PLAYBACK")
+                SectionHeader("04", "PLAYBACK")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Label("SMART SHUFFLE", Modifier.width(120.dp))
                     AText(biasName(s.smartBias), Type.monoB)
@@ -242,7 +245,7 @@ fun SystemScreen() {
         // -------------------------------------------------------------- library
         item("library") {
             Column {
-                SectionHeader("04", "LIBRARY")
+                SectionHeader("05", "LIBRARY")
                 Label("IGNORE TRACKS SHORTER THAN")
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,7 +271,7 @@ fun SystemScreen() {
         // -------------------------------------------------------------- numbers
         item("numbers") {
             Column {
-                SectionHeader("05", "NUMBERS")
+                SectionHeader("06", "NUMBERS")
                 val plays = lib.user.stats.values.sumOf { it.plays }
                 val never = lib.visible.count { lib.stat(it.key).plays == 0 }
                 Box(Modifier.fillMaxWidth().border(1.dp, pal.ink).padding(14.dp)) {
@@ -286,7 +289,7 @@ fun SystemScreen() {
         // -------------------------------------------------------------- about
         item("about") {
             Column {
-                SectionHeader("06", "ABOUT")
+                SectionHeader("07", "ABOUT")
                 Row(verticalAlignment = Alignment.Bottom) {
                     Logo(Modifier.weight(1f), maxSize = 40.sp)
                     Label("v${BuildConfig.VERSION_NAME}")
