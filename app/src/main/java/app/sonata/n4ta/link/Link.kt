@@ -77,6 +77,8 @@ data class LinkSong(
     val plays: Int,
     val lastPlayed: Long,
     val coverRev: Long,
+    /** build pinned to this song on the phone, if any */
+    val pin: String? = null,
 )
 
 @Serializable
@@ -92,6 +94,18 @@ data class LinkLibrary(
     val builds: List<FxBuild>,
     val fx: FxSettings,
     val activeBuild: String?,
+    val look: LinkLook = LinkLook(),
+)
+
+/** The phone's colour settings, so the desktop drifts through the same accent at the same moment. */
+@Serializable
+data class LinkLook(
+    val accentMode: String = "SPECTRUM",
+    val driftPeriod: Int = 900,
+    val hueEpoch: Long = 0,
+    val fixedHue: Float = 26.5f,
+    val pulse: Float = 0.6f,
+    val theme: String = "PAPER",
 )
 
 /**
@@ -267,13 +281,15 @@ class Link(private val context: Context, scope: CoroutineScope) {
 
     // ------------------------------------------------------------------ library
 
-    private class Snapshot(val view: LibraryView, val json: String, val rev: String)
+    private class Snapshot(val view: LibraryView, val look: LinkLook, val json: String, val rev: String)
 
     @Volatile private var snap: Snapshot? = null
 
     private fun snapshot(): Snapshot {
         val view = app.library.view.value
-        snap?.let { if (it.view === view) return it }
+        val cfg = app.settings.value
+        val look = LinkLook(cfg.accentMode.name, cfg.driftPeriod, cfg.hueEpoch, cfg.fixedHue, cfg.pulse, cfg.theme.name)
+        snap?.let { if (it.view === view && it.look == look) return it }
         val songs = view.visible.map { s ->
             val st = view.stat(s.key)
             LinkSong(
@@ -281,16 +297,16 @@ class Link(private val context: Context, scope: CoroutineScope) {
                 durationMs = s.durationMs, size = s.sizeBytes, mime = s.mime,
                 ext = s.displayName.substringAfterLast('.', "mp3").lowercase().take(5),
                 added = s.dateAdded, track = s.track, fav = st.fav, plays = st.plays,
-                lastPlayed = st.lastPlayed, coverRev = s.coverRev,
+                lastPlayed = st.lastPlayed, coverRev = s.coverRev, pin = st.pin,
             )
         }
         val visibleKeys = view.visible.mapTo(HashSet()) { it.key }
         val lists = view.user.playlists.map { p -> LinkPlaylist(p.id, p.name, p.keys.filter { it in visibleKeys }, p.updatedAt) }
-        val base = LinkLibrary("", phoneName, store.value.serverId, songs, lists, BuiltInBuilds.all + view.user.builds, view.user.fx, view.user.activeBuild)
+        val base = LinkLibrary("", phoneName, store.value.serverId, songs, lists, BuiltInBuilds.all + view.user.builds, view.user.fx, view.user.activeBuild, look)
         val body = SonataJson.encodeToString(LinkLibrary.serializer(), base)
         val rev = sha256(body).take(16)
         val json = SonataJson.encodeToString(LinkLibrary.serializer(), base.copy(rev = rev))
-        return Snapshot(view, json, rev).also { snap = it }
+        return Snapshot(view, look, json, rev).also { snap = it }
     }
 
     // ------------------------------------------------------------------ routes
@@ -319,8 +335,26 @@ class Link(private val context: Context, scope: CoroutineScope) {
             path == "/api/changes" -> changes(req.query["rev"] ?: "")
             path.startsWith("/api/song/") -> song(req, path.removePrefix("/api/song/"))
             path.startsWith("/api/art/") -> art(path.removePrefix("/api/art/"), req.query["s"]?.toIntOrNull() ?: 600)
+            path == "/api/fav" || path == "/api/played" -> if (req.method == "POST") write(path, req) else MiniHttp.Resp.text("POST only", 405)
             else -> MiniHttp.Resp.json("""{"error":"no such thing"}""", 404)
         }
+    }
+
+    /**
+     * The only things a computer may change: a favourite, and a play counted on the desktop
+     * (so smart shuffle on the phone knows what was heard there too). Hidden songs stay off-limits.
+     */
+    private fun write(path: String, req: MiniHttp.Req): MiniHttp.Resp {
+        val obj = try { SonataJson.parseToJsonElement(String(req.body)).jsonObject } catch (_: Exception) { null }
+            ?: return MiniHttp.Resp.json("""{"error":"bad request"}""", 400)
+        val key = obj["key"]?.jsonPrimitive?.content ?: return MiniHttp.Resp.json("""{"error":"no key"}""", 400)
+        val view = app.library.view.value
+        if (view.visible.none { it.key == key }) return MiniHttp.Resp.json("""{"error":"no such song"}""", 404)
+        when (path) {
+            "/api/fav" -> app.library.setFavorite(key, obj["fav"]?.jsonPrimitive?.content == "true")
+            "/api/played" -> app.library.countPlay(key)
+        }
+        return MiniHttp.Resp.json("""{"ok":true}""")
     }
 
     /** Long poll: answers as soon as the library differs from [rev], or after 25 s. */

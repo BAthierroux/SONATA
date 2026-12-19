@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' sonata:; img-src 'self' sonata: data: blob:; media-src sonata: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' sonata:">
+    <title>ソN4TA!</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <header id="titlebar">
+            <div class="tb-mark"><span class="so">ソ</span>N4TA! <span class="tb-sub">DESKTOP</span></div>
+            <div class="tb-status" id="tb-status"></div>
+        </header>
+        <aside id="sidebar"></aside>
+        <main id="main">
+            <canvas id="backdrop"></canvas>
+            <div id="beatframe"></div>
+            <div id="view"></div>
+        </main>
+        <footer id="player"></footer>
+    </div>
+    <div id="overlay"></div>
+    <div id="toasts"></div>
+    <script type="module" src="app.js"></script>
+</body>
+</html>

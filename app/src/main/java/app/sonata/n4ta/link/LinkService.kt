@@ -112,10 +112,18 @@ class LinkService : Service() {
         const val ACTION_STOP = "sonata.LINK_STOP"
 
         fun start(context: Context) {
+            val intent = Intent(context, LinkService::class.java)
             try {
-                ContextCompat.startForegroundService(context, Intent(context, LinkService::class.java))
+                // from the foreground a plain start is allowed and has no 5-second startForeground()
+                // deadline, so a slow cold start can't crash the app; onCreate goes foreground itself
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                try {
+                    ContextCompat.startForegroundService(context, intent)
+                } catch (_: Exception) {
+                    // not allowed from the background on newer Android: it starts next time the app opens
+                }
             } catch (_: Exception) {
-                // not allowed from the background on newer Android: it starts next time the app opens
             }
         }
 
