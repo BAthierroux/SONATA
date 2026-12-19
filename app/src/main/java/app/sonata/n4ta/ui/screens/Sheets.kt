@@ -43,6 +43,7 @@ import app.sonata.n4ta.data.BuiltInBuilds
 import app.sonata.n4ta.data.Song
 import app.sonata.n4ta.ui.LocalActions
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.Chip
 import app.sonata.n4ta.ui.kit.G
@@ -138,7 +139,9 @@ fun SongSheet(song: Song) {
             SheetAction(G.QUEUE, "ADD TO QUEUE") { app.engine.addToQueue(listOf(song.key)); nav.toast("ADDED TO QUEUE"); close() }
             SheetAction(G.LIST, "ADD TO LIST…") { nav.addToPlaylist = listOf(song.key); close() }
             SheetAction(if (stat.fav) G.HEART_FILL else G.HEART, if (stat.fav) "UNFAVORITE" else "FAVORITE", accent = true) {
-                app.library.toggleFavorite(song.key); close()
+                app.library.toggleFavorite(song.key)
+                if (stat.fav) nav.burst(BurstKind.UNFAV, "REMOVED FROM FAVS") else nav.burst(BurstKind.FAV, "SAVED · FAVOURITE", song.title.uppercase())
+                close()
             }
             SheetAction(G.PIN, if (stat.pin != null) "CHANGE PINNED BUILD" else "PIN A BUILD", sub = stat.pin?.let { app.library.buildById(it)?.name }?.let { "auto-loads: $it" } ?: "auto-load an FX build whenever this song plays") {
                 pinPick = true
@@ -152,10 +155,11 @@ fun SongSheet(song: Song) {
             SheetAction(G.SHARE, "SHARE") { actions.share(song); close() }
             SheetAction(G.INFO, "INFO") { info = true }
             if (stat.hidden) {
-                SheetAction(G.EYE, "UNHIDE") { app.library.unhide(listOf(song.key)); close() }
+                SheetAction(G.EYE, "UNHIDE") { app.library.unhide(listOf(song.key)); nav.burst(BurstKind.UNHIDE, song.title); close() }
             } else {
                 SheetAction(G.HIDE, "HIDE", sub = "or swipe the song all the way left") {
                     app.library.hide(listOf(song.key)); app.engine.onHidden(listOf(song.key))
+                    nav.burst(BurstKind.HIDE, song.title)
                     nav.toast("HIDDEN · ${song.title.uppercase()}", "UNDO") { app.library.unhide(listOf(song.key)) }
                     close()
                 }
@@ -246,7 +250,7 @@ fun AddToPlaylistDialog(keys: List<String>) {
                 Row(
                     Modifier.fillMaxWidth().press(scaleTo = 0.98f) {
                         app.library.addToPlaylist(p.id, keys)
-                        nav.toast("ADDED TO ${p.name.uppercase()}")
+                        nav.burst(BurstKind.STAMP, "ADDED", "→ ${p.name}")
                         nav.addToPlaylist = null
                     }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -261,7 +265,7 @@ fun AddToPlaylistDialog(keys: List<String>) {
     if (creating) {
         TextPrompt("NEW LIST", "", "CREATE", onDismiss = { creating = false }) { name ->
             app.library.createPlaylist(name, keys)
-            nav.toast("CREATED ${name.uppercase()}")
+            nav.burst(BurstKind.STAMP, "NEW LIST", name)
             creating = false
             nav.addToPlaylist = null
         }
@@ -319,7 +323,7 @@ fun SongPickerDialog(playlistId: String) {
         PosterButton(if (picked.isEmpty()) "DONE" else "ADD ${picked.size}", Modifier.fillMaxWidth(), G.CHECK) {
             if (picked.isNotEmpty()) {
                 app.library.addToPlaylist(playlistId, picked.toList())
-                nav.toast("ADDED ${picked.size} TO ${list.name.uppercase()}")
+                nav.burst(BurstKind.STAMP, "+${picked.size} ADDED", "→ ${list.name}")
             }
             nav.pickSongsFor = null
         }

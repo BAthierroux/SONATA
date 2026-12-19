@@ -31,6 +31,7 @@ import app.sonata.n4ta.data.Song
 import app.sonata.n4ta.data.totalMs
 import app.sonata.n4ta.ui.LocalActions
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.Glyph
@@ -119,6 +120,7 @@ fun VaultScreen() {
                     trailing = {
                         IconBox(G.EYE, size = 40.dp, iconSize = 18.dp, tint = pal.ink) {
                             app.library.unhide(listOf(song.key))
+                            nav.burst(BurstKind.UNHIDE, song.title)
                             nav.toast("BACK IN LIBRARY · ${song.title.uppercase()}", "UNDO") { app.library.hide(listOf(song.key)) }
                         }
                         IconBox(G.TRASH, size = 40.dp, iconSize = 18.dp, tint = pal.grey) { deleting = listOf(song) }

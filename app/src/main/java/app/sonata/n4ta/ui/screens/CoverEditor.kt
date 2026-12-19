@@ -70,6 +70,7 @@ import app.sonata.n4ta.art.Seeds
 import app.sonata.n4ta.data.Covers
 import app.sonata.n4ta.data.Song
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.AccentRule
 import app.sonata.n4ta.ui.kit.Chip
@@ -361,7 +362,7 @@ fun CoverEditor(song: Song) {
                         }
                     }
                     app.library.setInfo(song, original, title, artist, album)
-                    nav.toast("PORTRAIT SAVED · ${title.uppercase()}")
+                    nav.burst(BurstKind.STAMP, "PORTRAIT SAVED", title)
                     close()
                 }
             }

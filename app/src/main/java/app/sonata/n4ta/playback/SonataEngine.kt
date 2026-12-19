@@ -636,9 +636,11 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
 
     fun saveSnapshot() {
         if (!restored) return
+        // read the queue from the player itself: the cache can lag one event behind
+        val queue = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
         app.playbackStore.set(
             PlaybackSnapshot(
-                queue = queueCache,
+                queue = queue,
                 original = original,
                 index = player.currentMediaItemIndex.coerceAtLeast(0),
                 positionMs = player.currentPosition.coerceAtLeast(0),
@@ -656,7 +658,9 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
         if (player.mediaItemCount > 0) return
         val snap = app.playbackStore.value
         val byKey = app.library.view.value.byKey
-        val q = snap.queue.filter { it in byKey && !app.library.view.value.stat(it).hidden }
+        // older snapshots could hold an empty queue next to a full play order: use the order then
+        val saved = snap.queue.ifEmpty { snap.original }
+        val q = saved.filter { it in byKey && !app.library.view.value.stat(it).hidden }
         shuffleMode = snap.shuffle
         original = snap.original.filter { it in byKey }
         label = snap.label
@@ -665,7 +669,7 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
             sync()
             return
         }
-        val curKey = snap.queue.getOrNull(snap.index)
+        val curKey = saved.getOrNull(snap.index)
         val idx = q.indexOf(curKey).let { if (it < 0) 0 else it }
         player.setMediaItems(items(q), idx, if (q.getOrNull(idx) == curKey) snap.positionMs else 0L)
         player.prepare()
@@ -674,7 +678,7 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
 
     fun resumptionItems(): Pair<List<MediaItem>, Pair<Int, Long>> {
         val snap = app.playbackStore.value
-        val its = items(snap.queue)
+        val its = items(snap.queue.ifEmpty { snap.original })
         return its to (snap.index.coerceIn(0, max(0, its.size - 1)) to snap.positionMs)
     }
 

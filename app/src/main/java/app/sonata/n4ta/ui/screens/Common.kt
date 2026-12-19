@@ -21,6 +21,7 @@ import app.sonata.n4ta.data.ShuffleMode
 import app.sonata.n4ta.data.Song
 import app.sonata.n4ta.data.SongStat
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.Glyph
@@ -108,6 +109,7 @@ fun HideableSongRow(song: Song, index: Int, stat: SongStat, playing: Boolean, mo
     SwipeToHide(modifier, onHide = {
         app.library.hide(listOf(song.key))
         app.engine.onHidden(listOf(song.key))
+        nav.burst(BurstKind.HIDE, song.title)
         nav.toast("HIDDEN · ${song.title.uppercase()}", "UNDO") { app.library.unhide(listOf(song.key)) }
     }) {
         SongRow(song, index, stat, playing, onClick = onClick)
@@ -118,9 +120,16 @@ fun HideableSongRow(song: Song, index: Int, stat: SongStat, playing: Boolean, mo
 @Composable
 fun PlayButtons(keys: List<String>, label: String, modifier: Modifier = Modifier) {
     val app = SonataApp.instance
+    val nav = LocalNav.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PosterButton("PLAY", Modifier.weight(1f), G.PLAY) { app.engine.play(keys, 0, ShuffleMode.OFF, label) }
-        PosterButton("SHUFFLE", Modifier.weight(1f), G.SHUFFLE, filled = false) { app.engine.play(keys, -1, ShuffleMode.RANDOM, label) }
-        PosterButton("SMART", Modifier.weight(1f), G.SMART, filled = false) { app.engine.play(keys, -1, ShuffleMode.SMART, label) }
+        PosterButton("SHUFFLE", Modifier.weight(1f), G.SHUFFLE, filled = false) {
+            app.engine.play(keys, -1, ShuffleMode.RANDOM, label)
+            nav.burst(BurstKind.SHUFFLE, "SHUFFLE", "${keys.size} SONGS · PURE RANDOM")
+        }
+        PosterButton("SMART", Modifier.weight(1f), G.SMART, filled = false) {
+            app.engine.play(keys, -1, ShuffleMode.SMART, label)
+            nav.burst(BurstKind.SHUFFLE, "SMART", "LEAST PLAYED COME FIRST")
+        }
     }
 }

@@ -199,7 +199,7 @@ fun SystemScreen() {
                     AText(if (s.pulse <= 0.01f) "OFF" else "${(s.pulse * 100).roundToInt()}%", Type.monoB)
                 }
                 RulerSlider(s.pulse, 0f..1f, 0.6f) { v -> set { it.copy(pulse = v) } }
-                SText("How much the red breathes with the kick and the loudness of the song.", Type.small, color = pal.grey)
+                SText("How hard the red hits with the kick and the loudness of the song. 60% already punches; 100% goes all out.", Type.small, color = pal.grey)
                 Spacer(Modifier.height(16.dp))
                 Label("ARTWORK")
                 Spacer(Modifier.height(6.dp))
@@ -208,6 +208,10 @@ fun SystemScreen() {
                     s.artStyle,
                 ) { v -> set { it.copy(artStyle = v) } }
                 SettingRow("Film grain", "Subtle print texture over the app.") { Toggle(s.grain) { v -> set { it.copy(grain = v) } } }
+                Rule(color = pal.line)
+                SettingRow("Poster backdrops", "The moving scenes behind each tab: sun, graph paper, signal, tear, thermal.") {
+                    Toggle(s.backdrops) { v -> set { it.copy(backdrops = v) } }
+                }
                 Rule(color = pal.line)
                 SettingRow("Reduce motion", "Fewer animations, no scrolling titles.") { Toggle(s.reduceMotion) { v -> set { it.copy(reduceMotion = v) } } }
                 Rule(color = pal.line)

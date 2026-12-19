@@ -580,7 +580,8 @@ fun SwipeToHide(
                 }
             },
     ) {
-        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(pal.paper), content = content)
+        // see-through so the poster backdrop shows behind the list
+        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }, content = content)
     }
 }
 

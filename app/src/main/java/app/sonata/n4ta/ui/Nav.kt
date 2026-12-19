@@ -45,6 +45,10 @@ class Nav {
     var pickSongsFor by mutableStateOf<String?>(null)
     var toast by mutableStateOf<Toast?>(null)
     var search by mutableStateOf(false)
+    /** one-shot action animations (favourite, hide, build loaded, stamps…) */
+    val bursts = app.sonata.n4ta.ui.kit.Bursts()
+
+    fun burst(kind: app.sonata.n4ta.ui.kit.BurstKind, text: String, sub: String? = null) = bursts.fire(kind, text, sub)
 
     fun open(d: Detail) {
         stack.add(d)

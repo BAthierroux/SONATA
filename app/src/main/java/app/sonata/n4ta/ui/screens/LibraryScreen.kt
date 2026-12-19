@@ -46,6 +46,7 @@ import app.sonata.n4ta.data.SortMode
 import app.sonata.n4ta.data.sortedByMode
 import app.sonata.n4ta.ui.Detail
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.Chip
 import app.sonata.n4ta.ui.kit.G
@@ -119,8 +120,12 @@ fun LibraryScreen() {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PosterButton("SMART SHUFFLE", Modifier.weight(1.3f), G.SMART) {
                             app.engine.play(songs.map { it.key }, -1, ShuffleMode.SMART, "LIBRARY")
+                            nav.burst(BurstKind.SHUFFLE, "SMART SHUFFLE", "LEAST PLAYED COME FIRST")
                         }
-                        PosterButton("RANDOM", Modifier.weight(1f), G.DICE, filled = false) { app.engine.playRandom() }
+                        PosterButton("RANDOM", Modifier.weight(1f), G.DICE, filled = false) {
+                            app.engine.playRandom()
+                            nav.burst(BurstKind.SHUFFLE, "RANDOM", "ROLL THE DICE")
+                        }
                     }
                 }
                 full("sortlabel") {
@@ -220,17 +225,18 @@ private fun Header(lib: LibraryView, scanning: Boolean) {
                 Label(if (scanning) "Scanning…            03" else "Existence loop       03")
             }
             Column(horizontalAlignment = Alignment.End) {
-                Label("VERSION 1.0")
-                Label("WHERE DO I BEGIN")
+                // these sit on the halftone sun, so they're ink, not grey
+                Label("VERSION 1.1", bold = true, color = pal.ink)
+                Label("WHERE DO I BEGIN", bold = true, color = pal.ink)
                 Spacer(Modifier.height(6.dp))
-                Box(Modifier.width(10.dp).height(34.dp).accentBg())
+                Box(Modifier.width(10.dp).height(34.dp).background(pal.ink))
             }
         }
         Spacer(Modifier.height(10.dp))
         // the logo: ソ in the live accent, N4TA! in ink, breathing with the beat
         Logo(
             Modifier.fillMaxWidth(0.94f).graphicsLayer {
-                val s = 1f + live.pulse * 0.035f
+                val s = 1f + live.pulse * 0.05f + live.kick * 0.06f
                 scaleX = s; scaleY = s
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
             },

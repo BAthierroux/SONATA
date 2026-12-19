@@ -62,6 +62,7 @@ import app.sonata.n4ta.data.BuiltInBuilds
 import app.sonata.n4ta.data.FxBuild
 import app.sonata.n4ta.data.FxSettings
 import app.sonata.n4ta.ui.LocalNav
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.Chip
 import app.sonata.n4ta.ui.kit.Confirm
@@ -262,6 +263,7 @@ fun FxScreen() {
                     Spacer(Modifier.weight(1f))
                     PosterButton("RESET ALL", small = true, filled = false, glyph = G.UNDO) {
                         app.engine.applyBuild(BuiltInBuilds.all.first())
+                        nav.burst(BurstKind.BUILD, "ORIGINAL", "EVERY EFFECT OFF")
                     }
                 }
                 Rule(thickness = 2.dp)
@@ -286,7 +288,7 @@ fun FxScreen() {
                 items(builds, key = { it.id }) { b ->
                     BuildTicket(b, b.id == activeId, onLong = { buildMenu = b }) {
                         app.engine.applyBuild(b)
-                        nav.toast("BUILD · ${b.name}")
+                        nav.burst(BurstKind.BUILD, b.name, "BUILD LOADED · ${summary(b.fx)}")
                     }
                 }
             }
@@ -345,7 +347,7 @@ fun FxScreen() {
     if (saving) {
         TextPrompt("SAVE BUILD", "", "SAVE", onDismiss = { saving = false }) { name ->
             app.library.saveBuild(name.uppercase(), fx)
-            nav.toast("SAVED BUILD · ${name.uppercase()}")
+            nav.burst(BurstKind.STAMP, "BUILD SAVED", name)
             saving = false
         }
     }
@@ -385,7 +387,7 @@ private fun EffectStrip(fx: FxSettings, selected: FxTab, onSelect: (FxTab) -> Un
                         .drawBehind {
                             if (on) {
                                 // lit corner + accent foot, breathing with the beat
-                                val s = 7.dp.toPx() * (1f + live.pulse * 0.35f)
+                                val s = 7.dp.toPx() * (1f + live.pulse * 0.5f + live.kick * 0.6f)
                                 drawRect(live.accent, Offset(size.width - s - 5.dp.toPx(), 5.dp.toPx()), Size(s, s))
                                 drawRect(live.accent, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx()))
                             }
@@ -721,7 +723,7 @@ private fun BuildMenu(b: FxBuild, onDismiss: () -> Unit) {
     PosterDialog(onDismiss, b.name) {
         Label(summary(b.fx))
         Spacer(Modifier.height(10.dp))
-        PosterButton("LOAD", Modifier.fillMaxWidth(), G.PLAY) { app.engine.applyBuild(b); onDismiss() }
+        PosterButton("LOAD", Modifier.fillMaxWidth(), G.PLAY) { app.engine.applyBuild(b); nav.burst(BurstKind.BUILD, b.name, "BUILD LOADED"); onDismiss() }
         Spacer(Modifier.height(8.dp))
         st.current?.let { key ->
             PosterButton("PIN TO PLAYING SONG", Modifier.fillMaxWidth(), G.PIN, filled = false) {
@@ -734,7 +736,7 @@ private fun BuildMenu(b: FxBuild, onDismiss: () -> Unit) {
         }
         if (!b.builtIn) {
             PosterButton("SAVE CURRENT SOUND INTO IT", Modifier.fillMaxWidth(), G.SAVE, filled = false) {
-                app.library.overwriteBuild(b.id, app.engine.fx.value); nav.toast("UPDATED · ${b.name}"); onDismiss()
+                app.library.overwriteBuild(b.id, app.engine.fx.value); nav.burst(BurstKind.STAMP, "UPDATED", b.name); onDismiss()
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

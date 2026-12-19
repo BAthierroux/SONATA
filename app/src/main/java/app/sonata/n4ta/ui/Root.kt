@@ -54,6 +54,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import app.sonata.n4ta.ui.kit.Backdrop
+import app.sonata.n4ta.ui.kit.BurstHost
+import app.sonata.n4ta.ui.kit.BurstKind
+import app.sonata.n4ta.ui.kit.Scene
+import app.sonata.n4ta.ui.kit.beatFrame
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -142,6 +153,7 @@ fun SonataRoot() {
     SonataTheme(settings) {
         val nav = remember { Nav() }
         val pal = LocalPalette.current
+        val live = LocalLive.current
         val context = LocalContext.current
         val view = LocalView.current
         SideEffect {
@@ -182,7 +194,7 @@ fun SonataRoot() {
             app.engine.onHidden(keys)
             app.library.forget(keys)
             if (alsoBackup) app.backup.removeFromBackup(keys)
-            nav.toast("DELETED ${songs.size} SONG${if (songs.size == 1) "" else "S"}")
+            nav.burst(BurstKind.DELETE, "DELETED", "${songs.size} SONG${if (songs.size == 1) "" else "S"} · GONE FROM THE PHONE")
             app.library.rescan()
         }
         val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
@@ -233,8 +245,11 @@ fun SonataRoot() {
                 if (!granted) {
                     PermissionScreen()
                 } else {
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { Content(nav) }
+                    Column(Modifier.fillMaxSize().graphicsLayer { translationX = nav.bursts.shake * density }) {
+                        Box(Modifier.weight(1f).fillMaxWidth().beatFrame(live)) {
+                            if (settings.backdrops) SceneBackdrop(nav)
+                            Content(nav)
+                        }
                         ToastHost(nav)
                         StatusStrip()
                         MiniPlayer(nav)
@@ -252,16 +267,55 @@ fun SonataRoot() {
                     nav.editSong?.let { s -> CoverEditor(SonataApp.instance.library.view.collectAsState().value.byKey[s.key] ?: s) }
                     nav.addToPlaylist?.let { AddToPlaylistDialog(it) }
                     nav.pickSongsFor?.let { SongPickerDialog(it) }
+                    BurstHost(nav.bursts)
                 }
             }
         }
     }
 }
 
+private fun sceneFor(target: Any): Scene = when (target) {
+    Tab.LIB -> Scene.SOLAR
+    Tab.LISTS -> Scene.SCHEMATIC
+    Tab.FX -> Scene.SIGNAL
+    Tab.VAULT -> Scene.REDACTED
+    Tab.SYS -> Scene.THERMAL
+    else -> Scene.SCHEMATIC
+}
+
+/** The poster behind the current tab; cross-fades when you switch. */
+@Composable
+private fun SceneBackdrop(nav: Nav) {
+    val target: Any = nav.stack.lastOrNull() ?: nav.tab
+    Crossfade(sceneFor(target), animationSpec = tween(450), label = "scene") { sc ->
+        Backdrop(sc)
+    }
+}
+
 @Composable
 private fun Content(nav: Nav) {
     val target: Any = nav.stack.lastOrNull() ?: nav.tab
+    val live = LocalLive.current
+    val sweep = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        sweep.snapTo(0f)
+        sweep.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+    }
     AnimatedContent(
+        modifier = Modifier.drawWithContent {
+            drawContent()
+            val v = sweep.value
+            if (v < 1f) {
+                // an accent bar scans across on every switch
+                val x = size.width * v
+                val bw = 14.dp.toPx() * (1f - v * 0.6f)
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, live.accent.copy(alpha = 0.35f * (1 - v))), x - 120.dp.toPx(), x),
+                    Offset(x - 120.dp.toPx(), 0f), Size(120.dp.toPx(), size.height),
+                )
+                drawRect(live.accent, Offset(x, 0f), Size(bw, size.height), alpha = 1f - v * v)
+            }
+        },
         targetState = target,
         transitionSpec = {
             (fadeIn(tween(220, delayMillis = 40)) + slideInHorizontally(tween(260)) { it / 10 }) togetherWith fadeOut(tween(120))
@@ -289,7 +343,10 @@ private fun NavBar(nav: Nav) {
         Modifier
             .fillMaxWidth()
             .background(pal.paper)
-            .drawBehind { drawLine(pal.ink, Offset(0f, 0f), Offset(size.width, 0f), 2f) }
+            .drawWithContent {
+                drawContent()
+                drawLine(pal.ink, Offset(0f, 0f), Offset(size.width, 0f), 2f)
+            }
             .navigationBarsPadding()
             .height(58.dp),
     ) {
@@ -303,7 +360,8 @@ private fun NavBar(nav: Nav) {
                     .press(scaleTo = 0.9f) { nav.go(t) }
                     .drawBehind {
                         if (fill > 0.001f) {
-                            val h = size.height * fill
+                            // the lit tab jumps up past the bar on every beat
+                            val h = size.height * fill + (live.kick * 10f + live.pulse * 4f).dp.toPx() * fill
                             drawRect(live.accent, Offset(0f, size.height - h), Size(size.width, h))
                         }
                     }
@@ -343,7 +401,9 @@ private fun MiniPlayer(nav: Nav) {
                 .background(pal.paper2)
                 .drawBehind {
                     val f = (live.positionMs.toFloat() / dur).coerceIn(0f, 1f)
-                    drawRect(live.accent, Offset.Zero, Size(size.width * f, 3.dp.toPx()))
+                    val th = 3.dp.toPx() * (1f + live.pulse * 1.2f + live.kick * 1.5f)
+                    drawRect(live.accent, Offset.Zero, Size(size.width * f, th))
+                    drawRect(live.accent.copy(alpha = 0.25f * live.kick), Offset.Zero, Size(size.width, size.height))
                 }
                 .pointerInput(Unit) {
                     var tx = 0f
@@ -377,7 +437,7 @@ private fun MiniPlayer(nav: Nav) {
                     .padding(start = 10.dp, end = 6.dp, top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Thumb(s, Modifier.size(48.dp), playing = true)
+                Thumb(s, Modifier.size(48.dp).graphicsLayer { val k = 1f + live.kick * 0.1f; scaleX = k; scaleY = k }, playing = true)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Marquee(s.title, Type.title)
                     Label(s.artist + if (st.label.isNotBlank()) "  ·  ${st.label}" else "")
@@ -440,7 +500,7 @@ private fun StatusStrip() {
         }
     }
     LaunchedEffect(e.done, e.error) {
-        e.done?.let { nav.toast("RENDERED · $it"); app.exporter.clear() }
+        e.done?.let { nav.burst(BurstKind.STAMP, "RENDERED", it); app.exporter.clear() }
         e.error?.let { nav.toast("RENDER FAILED · $it"); app.exporter.clear() }
     }
     val text: String

@@ -73,7 +73,16 @@ val OnAccent = Color(0xFFF3F0EA)
 class Live {
     var accent by mutableStateOf(Color(0xFFE3242B))
     var accentBase by mutableStateOf(Color(0xFFE3242B))
+    /** 0..1, how hard the song is hitting right now (already scaled by the pulse setting) */
     var pulse by mutableFloatStateOf(0f)
+    /** 0..1, a sharp spike on each beat that falls away in ~150 ms */
+    var kick by mutableFloatStateOf(0f)
+    /** 0..1, slow loudness, for big shapes that should breathe rather than jump */
+    var level by mutableFloatStateOf(0f)
+    /** counts beats; effects that fire once per beat key on it */
+    var beat by mutableIntStateOf(0)
+    /** wall-clock ms of the last beat */
+    var beatAt by mutableLongStateOf(0L)
     var frame by mutableIntStateOf(0)
     var positionMs by mutableLongStateOf(0L)
     var hue by mutableFloatStateOf(Accent.BASE_HUE)
@@ -149,11 +158,16 @@ private fun LiveDriver(live: Live, settings: Settings, dark: Boolean) {
     LaunchedEffect(live) {
         val app = SonataApp.instance
         var env = 0f
+        var kick = 0f
+        var level = 0f
+        var floor = 0.2f
+        var lastPunch = 0f
+        var lastBeatMs = 0L
         var lastNanos = 0L
         var lastHueWrite = 0L
         while (true) {
             // when nothing is playing and the pulse has settled, tick slowly to save battery
-            if (!app.engine.player.isPlaying && env < 0.002f) {
+            if (!app.engine.player.isPlaying && env < 0.002f && kick < 0.002f) {
                 kotlinx.coroutines.delay(110)
                 lastNanos = 0L
             }
@@ -163,28 +177,60 @@ private fun LiveDriver(live: Live, settings: Settings, dark: Boolean) {
                 val engine = app.engine
                 val playing = engine.player.isPlaying
                 val st = s
+                val ms = System.currentTimeMillis()
                 var target = 0f
+                var punch = 0f
+                var loud = 0f
                 val pos = engine.positionMs()
                 if (pos != live.positionMs) live.positionMs = pos
                 if (playing) {
                     val map = app.pulse.current.value
-                    target = map?.energyAt(pos + 40)
-                        ?: ((sin(System.currentTimeMillis() / 380.0) * 0.5 + 0.5).toFloat() * 0.25f)
+                    if (map != null) {
+                        punch = map.punchAt(pos + 40)
+                        loud = map.levelAt(pos + 40)
+                        target = map.energyAt(pos + 40)
+                    } else {
+                        // no analysis yet: a steady 120 bpm throb so it still feels alive
+                        val ph = (ms % 500L) / 500f
+                        punch = exp(-ph * 9f)
+                        loud = 0.5f
+                        target = punch * 0.6f
+                    }
                     live.frame++
                 }
-                // fast attack, smooth decay
-                env = if (target > env) env + (target - env) * 0.65f else env * exp(-dt / 0.2f)
-                val p = if (st.reduceMotion) 0f else env * st.pulse.coerceIn(0f, 1f)
-                if (abs(p - live.pulse) > 0.002f || (p == 0f && live.pulse != 0f)) live.pulse = p
+                // beats: punch jumping clearly above its own recent floor
+                floor += (punch - floor) * (1f - exp(-dt / 0.9f))
+                val rising = punch - lastPunch
+                lastPunch = punch
+                if (playing && punch > floor * 1.25f + 0.12f && rising > 0.035f && ms - lastBeatMs > 180) {
+                    lastBeatMs = ms
+                    kick = 1f
+                    live.beat++
+                    live.beatAt = ms
+                } else {
+                    kick *= exp(-dt / 0.15f)
+                }
+                level += (loud - level) * (1f - exp(-dt / 0.35f))
+                // fast attack, quick decay: reads as a hit, not a breath
+                env = if (target > env) env + (target - env) * 0.8f else env * exp(-dt / 0.16f)
 
-                val ms = System.currentTimeMillis()
+                // 60% (the default) is already a strong pulse; 100% goes all out
+                val strength = if (st.reduceMotion) 0f else (st.pulse.coerceIn(0f, 1f) / 0.6f).coerceAtMost(1.67f)
+                val shaped = (env * 1.35f).coerceAtMost(1f)
+                val p = (shaped * strength).coerceIn(0f, 1f)
+                val k = (kick * strength).coerceIn(0f, 1f)
+                val lv = (level * strength).coerceIn(0f, 1f)
+                if (abs(p - live.pulse) > 0.002f || (p == 0f && live.pulse != 0f)) live.pulse = p
+                if (abs(k - live.kick) > 0.002f || (k == 0f && live.kick != 0f)) live.kick = k
+                if (abs(lv - live.level) > 0.004f || (lv == 0f && live.level != 0f)) live.level = lv
+
                 if (playing || ms - lastHueWrite > 90) {
                     lastHueWrite = ms
                     val hue = Accent.hueAt(ms, st)
                     live.hue = hue
                     val base = Color(Accent.argb(hue, isDark))
                     live.accentBase = base
-                    live.accent = Color(Accent.argb(hue, isDark, p * 0.85f))
+                    live.accent = Color(Accent.argb(hue, isDark, (p * 0.7f + k * 0.5f).coerceAtMost(1f)))
                 }
             }
         }

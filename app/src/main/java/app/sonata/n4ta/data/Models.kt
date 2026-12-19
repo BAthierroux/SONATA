@@ -200,6 +200,8 @@ data class Settings(
     val pulse: Float = 0.6f,
     val artStyle: ArtStyle = ArtStyle.HALFTONE,
     val grain: Boolean = true,
+    /** the moving poster scenes behind each tab */
+    val backdrops: Boolean = true,
     val reduceMotion: Boolean = false,
     /** 0..3 how strongly smart shuffle prefers the least played songs */
     val smartBias: Float = 1.4f,

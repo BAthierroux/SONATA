@@ -146,7 +146,7 @@ fun Thumb(song: Song, modifier: Modifier = Modifier, playing: Boolean = false) {
                 )
             }
             if (playing) {
-                val s = size.width * (0.22f + live.pulse * 0.1f)
+                val s = size.width * (0.2f + live.pulse * 0.22f + live.kick * 0.18f)
                 drawRect(live.accent, Offset(0f, size.height - s), Size(s, s))
             }
         }

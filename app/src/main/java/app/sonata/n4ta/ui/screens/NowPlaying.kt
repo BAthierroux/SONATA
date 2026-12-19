@@ -52,11 +52,17 @@ import app.sonata.n4ta.SonataApp
 import app.sonata.n4ta.data.ShuffleMode
 import app.sonata.n4ta.ui.LocalNav
 import app.sonata.n4ta.ui.Tab
+import app.sonata.n4ta.ui.kit.BurstKind
 import app.sonata.n4ta.ui.kit.AText
 import app.sonata.n4ta.ui.kit.G
 import app.sonata.n4ta.ui.kit.Glyph
 import app.sonata.n4ta.ui.kit.IconBox
 import app.sonata.n4ta.ui.kit.Label
+import app.sonata.n4ta.ui.kit.Backdrop
+import app.sonata.n4ta.ui.kit.LocalSettings
+import app.sonata.n4ta.ui.kit.Scene
+import app.sonata.n4ta.ui.kit.beatFrame
+import androidx.compose.ui.graphics.drawscope.Stroke
 import app.sonata.n4ta.ui.kit.LocalLive
 import app.sonata.n4ta.ui.kit.LocalPalette
 import app.sonata.n4ta.ui.kit.Marquee
@@ -101,6 +107,7 @@ fun NowPlaying() {
             .fillMaxSize()
             .offset { IntOffset(0, drag.value.roundToInt()) }
             .background(pal.paper)
+            .beatFrame(live)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragEnd = {
@@ -119,9 +126,14 @@ fun NowPlaying() {
                 }
             },
     ) {
-        // poster furniture: graph paper strip on the right, red rule on the left
+        // poster furniture: halftone ground + pill, graph paper strip on the right, red rule on the left
+        if (LocalSettings.current.backdrops) Backdrop(Scene.STAGE)
         Box(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(118.dp).gridPaper(16.dp))
-        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight(0.62f).width(3.dp).accentBg())
+        Box(
+            Modifier.align(Alignment.CenterStart).fillMaxHeight(0.62f).width(3.dp)
+                .graphicsLayer { scaleX = 1f + live.kick * 2.5f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+                .accentBg(),
+        )
 
         Column(
             Modifier
@@ -169,6 +181,24 @@ fun NowPlaying() {
                                 Modifier
                                     .padding(top = 12.dp)
                                     .size(artSize)
+                                    // square shock-waves leave the poster on every beat
+                                    .drawBehind {
+                                        val t = if (live.beatAt == 0L) 1f else ((System.currentTimeMillis() - live.beatAt) / 650f).coerceIn(0f, 1f)
+                                        if (t < 1f && live.kick > 0f) {
+                                            for (i in 0..1) {
+                                                val g = (t * (1f + i * 0.6f)) * 26.dp.toPx() + i * 10.dp.toPx()
+                                                drawRect(
+                                                    live.accent.copy(alpha = (1f - t) * (0.9f - i * 0.4f)),
+                                                    Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g),
+                                                    style = Stroke((1f - t) * 4.dp.toPx() + 1f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        val k = 1f + live.kick * 0.045f + live.pulse * 0.015f
+                                        scaleX = k; scaleY = k
+                                    }
                                     .cropMarks(12.dp, (-6).dp)
                                     .detectBox("TRACK_${pad3(st.index + 1)}  ·  ×${stat?.plays ?: 0}")
                                     // hold the poster to edit its portrait (cover + credits)
@@ -214,20 +244,18 @@ fun NowPlaying() {
                     size = 48.dp, tint = if (st.shuffle == ShuffleMode.OFF) pal.grey else null,
                 ) {
                     app.engine.cycleShuffle()
-                    nav.toast(
-                        when (app.engine.shuffle) {
-                            ShuffleMode.OFF -> "IN ORDER"
-                            ShuffleMode.RANDOM -> "SHUFFLE · pure random"
-                            ShuffleMode.SMART -> "SMART SHUFFLE · least played come first"
-                        },
-                    )
+                    when (app.engine.shuffle) {
+                        ShuffleMode.OFF -> nav.burst(BurstKind.SHUFFLE, "IN ORDER", "ONE AFTER ANOTHER")
+                        ShuffleMode.RANDOM -> nav.burst(BurstKind.SHUFFLE, "SHUFFLE", "PURE RANDOM")
+                        ShuffleMode.SMART -> nav.burst(BurstKind.SHUFFLE, "SMART", "LEAST PLAYED COME FIRST")
+                    }
                 }
                 IconBox(G.PREV, size = 56.dp, iconSize = 30.dp) { app.engine.previous() }
                 Box(
                     Modifier
                         .size(84.dp)
                         .graphicsLayer {
-                            val s = 1f + live.pulse * 0.06f
+                            val s = 1f + live.pulse * 0.08f + live.kick * 0.1f
                             scaleX = s; scaleY = s
                         }
                         .accentBg()
@@ -247,7 +275,10 @@ fun NowPlaying() {
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconBox(if (stat?.fav == true) G.HEART_FILL else G.HEART, size = 44.dp, tint = if (stat?.fav == true) null else pal.ink) {
-                    song?.let { app.engine.toggleFavoriteCurrent() }
+                    song?.let {
+                        app.engine.toggleFavoriteCurrent()
+                        if (stat?.fav == true) nav.burst(BurstKind.UNFAV, "REMOVED FROM FAVS") else nav.burst(BurstKind.FAV, "SAVED · FAVOURITE", it.title.uppercase())
+                    }
                 }
                 IconBox(G.LOOP, size = 44.dp, tint = if (st.loopA >= 0) null else pal.ink) { app.engine.loopStep() }
                 Box(
