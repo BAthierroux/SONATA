@@ -16,8 +16,10 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.BitmapLoader
 import androidx.media3.common.util.UnstableApi
@@ -42,8 +44,39 @@ import java.util.concurrent.Executors
 
 /** Routes "shuffle" from Bluetooth / car / system controls into our own shuffle modes. */
 private class SessionPlayer(private val engine: SonataEngine, player: Player) : ForwardingPlayer(player) {
+    private val listeners = mutableListOf<Player.Listener>()
+
     override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
         engine.setShuffle(if (shuffleModeEnabled) ShuffleMode.SMART else ShuffleMode.OFF)
+    }
+
+    // The sink always runs at 1.0 (speed lives in the native engine), so report the real speed:
+    // the lock screen and notification then move their progress bars at the right pace.
+    override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters(engine.fx.value.speedFactor.coerceIn(0.1f, 8f))
+
+    override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+        engine.editFx { it.copy(tempo = (playbackParameters.speed / it.rate).coerceIn(0.25f, 3f)) }
+    }
+
+    override fun setPlaybackSpeed(speed: Float) = setPlaybackParameters(PlaybackParameters(speed))
+
+    override fun addListener(listener: Player.Listener) {
+        super.addListener(listener)
+        listeners += listener
+    }
+
+    override fun removeListener(listener: Player.Listener) {
+        super.removeListener(listener)
+        listeners -= listener
+    }
+
+    fun notifySpeed() {
+        val params = playbackParameters
+        val events = Player.Events(FlagSet.Builder().add(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED).build())
+        for (l in listeners.toList()) {
+            l.onPlaybackParametersChanged(params)
+            l.onEvents(this, events)
+        }
     }
 }
 
@@ -84,7 +117,9 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val s = MediaSession.Builder(this, SessionPlayer(engine, engine.player))
+        val sessionPlayer = SessionPlayer(engine, engine.player)
+        engine.onSpeedChanged = { sessionPlayer.notifySpeed() }
+        val s = MediaSession.Builder(this, sessionPlayer)
             .setId("sonata")
             .setSessionActivity(open)
             .setBitmapLoader(CacheBitmapLoader(PosterBitmapLoader(this, app)))
@@ -204,6 +239,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         app.engine.saveSnapshot()
         app.engine.attachSession(null)
+        app.engine.onSpeedChanged = null
         session?.release()
         session = null
         super.onDestroy()

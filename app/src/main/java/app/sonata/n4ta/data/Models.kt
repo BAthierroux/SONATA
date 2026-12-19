@@ -48,30 +48,75 @@ data class Playlist(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
-/** All the sound shaping. Everything is neutral by default. */
+/**
+ * All the sound shaping. Everything is neutral by default. New fields always get neutral defaults
+ * so older backups and builds still load. Packed for the native engine by audio/FxParams.kt.
+ */
 @Serializable
 data class FxSettings(
+    // speed
     val tempo: Float = 1f,          // speed without pitch change
     val pitch: Float = 0f,          // semitones, fractional = cents
     val rate: Float = 1f,           // vinyl style: speed + pitch together
+    val keepVoice: Boolean = false, // keep vocal character (formants) when pitching
+    // tone
     val eqOn: Boolean = true,
     val eq: List<Float> = List(EQ_BANDS.size) { 0f }, // dB per band
     val preamp: Float = 0f,         // dB
     val bass: Float = 0f,           // dB low shelf
+    val filterLow: Float = 20f,     // Hz high-pass (20 = off)
+    val filterHigh: Float = 20000f, // Hz low-pass (20000 = off)
+    val filterRes: Float = 0f,      // 0..1
+    // dirt
+    val distDrive: Float = 0f,
+    val distTone: Float = 0.5f,
+    val distMix: Float = 1f,
+    val crushBits: Float = 16f,     // 1..16, 16 = off
+    val crushDown: Float = 1f,      // sample-rate divider, 1 = off
+    val crushMix: Float = 1f,
+    val earrape: Float = 0f,        // 0..1
+    // movement
+    val chorusMix: Float = 0f,
+    val chorusRate: Float = 0.8f,
+    val chorusDepth: Float = 0.5f,
+    val flangerMix: Float = 0f,
+    val flangerRate: Float = 0.25f,
+    val flangerDepth: Float = 0.6f,
+    val flangerFeedback: Float = 0.5f,
+    val phaserMix: Float = 0f,
+    val phaserRate: Float = 0.4f,
+    val phaserDepth: Float = 0.7f,
+    val phaserFeedback: Float = 0.4f,
+    val tremoloDepth: Float = 0f,
+    val tremoloRate: Float = 5f,
+    val lofi: Float = 0f,
+    // space
+    val echoMix: Float = 0f,
+    val echoTime: Float = 350f,     // ms
+    val echoFeedback: Float = 0.35f,
+    val echoPingPong: Boolean = false,
+    val echoTone: Float = 0.6f,
     val reverbMix: Float = 0f,      // 0..1
     val reverbSize: Float = 0.6f,   // 0..1
     val reverbDamp: Float = 0.45f,  // 0..1
+    val reverbPre: Float = 18f,     // ms
+    val reverbLowCut: Float = 120f, // Hz
     val width: Float = 1f,          // 0 mono .. 2 extra wide
     val orbit: Float = 0f,          // 8D rotation in Hz, 0 = off
     val karaoke: Float = 0f,        // 0..1 vocal reduction
     val bypass: Boolean = false,    // A/B: hear the original
 ) {
     val speedFactor: Float get() = if (bypass) 1f else tempo * rate
-    val pitchFactor: Float get() = if (bypass) 1f else (Math.pow(2.0, pitch / 12.0).toFloat() * rate)
 
-    val isNeutral: Boolean
-        get() = tempo == 1f && pitch == 0f && rate == 1f && preamp == 0f && bass == 0f &&
-            reverbMix == 0f && width == 1f && orbit == 0f && karaoke == 0f && (!eqOn || eq.all { it == 0f })
+    val speedNeutral: Boolean get() = tempo == 1f && pitch == 0f && rate == 1f
+    val toneNeutral: Boolean
+        get() = preamp == 0f && bass == 0f && (!eqOn || eq.all { it == 0f }) && filterLow <= 20f && filterHigh >= 20000f
+    val dirtNeutral: Boolean get() = distDrive == 0f && (crushBits >= 16f && crushDown <= 1f || crushMix == 0f) && earrape == 0f
+    val movementNeutral: Boolean
+        get() = chorusMix == 0f && flangerMix == 0f && phaserMix == 0f && tremoloDepth == 0f && lofi == 0f && orbit == 0f
+    val spaceNeutral: Boolean get() = echoMix == 0f && reverbMix == 0f && width == 1f && karaoke == 0f
+
+    val isNeutral: Boolean get() = speedNeutral && toneNeutral && dirtNeutral && movementNeutral && spaceNeutral
 
     fun eqAt(i: Int): Float = eq.getOrNull(i) ?: 0f
 

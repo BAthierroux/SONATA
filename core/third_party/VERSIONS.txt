@@ -1,0 +1,1 @@
+signalsmith-stretch 88061fd (v1.3.2), signalsmith-linear 0.6.6

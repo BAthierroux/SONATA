@@ -12,7 +12,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -25,7 +24,8 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import app.sonata.n4ta.R
 import app.sonata.n4ta.SonataApp
-import app.sonata.n4ta.audio.FxProcessor
+import app.sonata.n4ta.audio.NativeFxProcessor
+import app.sonata.n4ta.audio.SonataChain
 import app.sonata.n4ta.data.FxBuild
 import app.sonata.n4ta.data.FxSettings
 import app.sonata.n4ta.data.PlaybackSnapshot
@@ -83,7 +83,9 @@ object SmartShuffle {
 
 class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope) {
 
-    val fxProcessor = FxProcessor()
+    val fxProcessor = NativeFxProcessor()
+    /** told when the effective speed changes (lock screen / notification progress) */
+    var onSpeedChanged: (() -> Unit)? = null
     val player: ExoPlayer
 
     private val _state = MutableStateFlow(PlayerUi())
@@ -126,7 +128,7 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf(fxProcessor))
+                .setAudioProcessorChain(SonataChain(fxProcessor))
                 .build()
         }
         player = ExoPlayer.Builder(ctx, renderers)
@@ -451,12 +453,11 @@ class SonataEngine(private val app: SonataApp, private val scope: CoroutineScope
     // ------------------------------------------------------------------ FX
 
     fun setFx(f: FxSettings, persist: Boolean = true) {
+        val speedBefore = _fx.value.speedFactor
         _fx.value = f
-        fxProcessor.settings = f
-        player.playbackParameters = PlaybackParameters(
-            f.speedFactor.coerceIn(0.1f, 4f),
-            f.pitchFactor.coerceIn(0.1f, 4f),
-        )
+        // live: the native engine glides to the new settings without interrupting playback
+        fxProcessor.setFx(f)
+        if (f.speedFactor != speedBefore) onSpeedChanged?.invoke()
         if (persist && pinnedId == null) app.userStore.update { it.copy(fx = f) }
     }
 

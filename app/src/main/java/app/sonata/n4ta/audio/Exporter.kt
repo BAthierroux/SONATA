@@ -14,7 +14,6 @@ import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -48,6 +47,7 @@ class Exporter(private val context: Context) {
     val state: StateFlow<State> = _state
     private val main = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
+    private var engine: NativeFxProcessor? = null
 
     fun clear() {
         if (!_state.value.running) _state.value = State()
@@ -56,6 +56,8 @@ class Exporter(private val context: Context) {
     fun cancel() {
         transformer?.cancel()
         transformer = null
+        engine?.release()
+        engine = null
         _state.value = State()
     }
 
@@ -67,11 +69,10 @@ class Exporter(private val context: Context) {
         val outName = "${song.title.take(60).replace(Regex("[\\\\/:*?\"<>|]"), "_")} ($suffix).m4a"
         val tmp = File(context.cacheDir, "render").apply { mkdirs() }.let { File(it, "render_${System.currentTimeMillis()}.m4a") }
 
-        val sonic = SonicAudioProcessor().apply {
-            setSpeed(fxCopy.speedFactor)
-            setPitch(fxCopy.pitchFactor)
-        }
-        val effects = Effects(listOf(FxProcessor(fxCopy), sonic), emptyList())
+        // the same native engine as playback, letting echoes and reverb ring out at the end
+        val engine = NativeFxProcessor(renderTail = true).apply { setFx(fxCopy) }
+        this.engine = engine
+        val effects = Effects(listOf(engine), emptyList())
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(song.uri))
             .setRemoveVideo(true)
             .setEffects(effects)
@@ -83,6 +84,7 @@ class Exporter(private val context: Context) {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     transformer = null
+                    engine.release()
                     thread(name = "sonata-publish") {
                         try {
                             Mp4Tags.write(tmp, "${song.title} ($suffix)", song.artist, "SONATA EXPORTS")
@@ -97,6 +99,7 @@ class Exporter(private val context: Context) {
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     transformer = null
+                    engine.release()
                     tmp.delete()
                     _state.value = State(error = exportException.message ?: "Export failed")
                 }
